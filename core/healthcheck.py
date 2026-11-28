@@ -7,6 +7,7 @@ of success and speaks up.
 
 Exit code 0 = healthy, 1 = degraded (so a workflow step can fail loudly).
 """
+
 from __future__ import annotations
 
 import logging
@@ -17,12 +18,13 @@ from typing import List, Optional, Tuple
 
 logger = logging.getLogger("core.healthcheck")
 
-MAX_AGE_HOURS = 30.0       # a daily channel must have produced something in this window
+MAX_AGE_HOURS = 30.0  # a daily channel must have produced something in this window
 
 
 def _last_success(state_db: Path) -> Optional[datetime]:
     try:
         import sqlite3
+
         con = sqlite3.connect(str(state_db))
         cur = con.cursor()
         cur.execute("SELECT name FROM sqlite_master WHERE type='table'")
@@ -37,7 +39,9 @@ def _last_success(state_db: Path) -> Optional[datetime]:
             for col in ("updated_at", "created_at", "completed_at", "timestamp"):
                 if col in cols:
                     try:
-                        cur.execute(f"SELECT {col} FROM {t} WHERE {col} IS NOT NULL ORDER BY {col} DESC LIMIT 1")
+                        cur.execute(
+                            f"SELECT {col} FROM {t} WHERE {col} IS NOT NULL ORDER BY {col} DESC LIMIT 1"
+                        )
                         row = cur.fetchone()
                         if row and row[0]:
                             stamps.append(str(row[0]))
@@ -83,7 +87,7 @@ def check(state_db: str = "data/yt_shorts.db") -> Tuple[bool, List[str]]:
     if m_age is not None and m_age > MAX_AGE_HOURS:
         findings.append(f"⚠️ metrics.jsonl {m_age:.0f}h se update nahi hua")
 
-    try:                          # disk safety for a runner that also caches models
+    try:  # disk safety for a runner that also caches models
         usage = __import__("shutil").disk_usage(".")
         free_gb = usage.free / 1e9
         if free_gb < 3:
@@ -95,6 +99,7 @@ def check(state_db: str = "data/yt_shorts.db") -> Tuple[bool, List[str]]:
     # LLM quota snapshot: how much of the free pool is left today
     try:
         from core.self_improve import load_metrics
+
         rows = load_metrics(20)
         quota_hits = sum(1 for r in rows if "llm_quota" in (r.get("classes") or []))
         if quota_hits:
@@ -109,8 +114,10 @@ def check(state_db: str = "data/yt_shorts.db") -> Tuple[bool, List[str]]:
 
 def notify(findings: List[str]) -> None:
     try:
-        from core.configuration import load_config
         from telegram.notifier import TelegramNotifier
+
+        from core.configuration import load_config
+
         cfg = load_config()
         TelegramNotifier(cfg.telegram).send_message("🩺 <b>Healthcheck</b>\n" + "\n".join(findings))
     except Exception as exc:
@@ -119,6 +126,7 @@ def notify(findings: List[str]) -> None:
 
 if __name__ == "__main__":
     import sys
+
     ok, f = check()
     print("\n".join(f))
     if "--notify" in sys.argv:

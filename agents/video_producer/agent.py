@@ -7,26 +7,49 @@ No subtitles are burned in.
 
 from __future__ import annotations
 
+import contextlib
+import re
 from datetime import datetime
 from pathlib import Path
-import re
 from typing import Any, Dict, List
 
 import pytz
 
 from agents.base_agent import AgentResult, BaseAgent
-from video.vision_check import make_vision_check
+from video.editor_director import EditorDirector
 from video.media_collector import MediaCollector
 from video.renderer import SceneClip, VideoRenderer
-from video.scene_composer import (SceneComposer, compose_chip, compose_frame, compose_ticker,
-                                  compose_title_card)
-from video.editor_director import EditorDirector
+from video.scene_composer import (
+    SceneComposer,
+    compose_chip,
+    compose_frame,
+    compose_ticker,
+    compose_title_card,
+)
 from video.tts import GeminiTTS, TTSEngine, probe_duration
+from video.vision_check import make_vision_check
 
-HINDI_MONTHS = ["जनवरी", "फरवरी", "मार्च", "अप्रैल", "मई", "जून", "जुलाई", "अगस्त", "सितंबर", "अक्टूबर", "नवंबर", "दिसंबर"]
+HINDI_MONTHS = [
+    "जनवरी",
+    "फरवरी",
+    "मार्च",
+    "अप्रैल",
+    "मई",
+    "जून",
+    "जुलाई",
+    "अगस्त",
+    "सितंबर",
+    "अक्टूबर",
+    "नवंबर",
+    "दिसंबर",
+]
 CATEGORY_BADGES = {
-    "monday": "राजनीति और नेता", "tuesday": "विज्ञान और तकनीक", "wednesday": "स्वास्थ्य और विज्ञान",
-    "thursday": "महान व्यक्तित्व", "friday": "इतिहास और धरोहर", "saturday": "रोचक तथ्य",
+    "monday": "राजनीति और नेता",
+    "tuesday": "विज्ञान और तकनीक",
+    "wednesday": "स्वास्थ्य और विज्ञान",
+    "thursday": "महान व्यक्तित्व",
+    "friday": "इतिहास और धरोहर",
+    "saturday": "रोचक तथ्य",
     "sunday": "अर्थव्यवस्था और समाज",
 }
 
@@ -35,6 +58,7 @@ def _stamp(path: str, text: str) -> None:
     """Small 'symbolic image' label on AI pictures (honest news practice)."""
     try:
         from PIL import Image, ImageDraw, ImageFont
+
         im = Image.open(path).convert("RGB")
         d = ImageDraw.Draw(im)
         font_path = Path(__file__).resolve().parents[2] / "assets" / "fonts" / "Mukta-Bold.ttf"
@@ -56,20 +80,37 @@ class VideoProducerAgent(BaseAgent):
         t = config.tts
         gemini = None
         if config.llm.gemini_api_key and "gemini" in t.provider_order:
-            gemini = GeminiTTS(config.llm.gemini_api_key, t.gemini_models, t.gemini_voice, t.gemini_fallback_voice)
-        self.tts = TTSEngine(voice=t.voice, rate=t.rate, pitch=t.pitch, fallback_voice=t.fallback_voice,
-                             strict=config.general.strict_mode, provider_order=t.provider_order, gemini=gemini)
-        self.media = MediaCollector(pexels_key=config.media.pexels_api_key, pixabay_key=config.media.pixabay_api_key,
-                                    cache_dir=config.media.cache_dir, use_wikimedia=config.media.use_wikimedia,
-                                    use_openverse=config.media.use_openverse,
-                                    agnes_key=config.media.agnes_api_key, agnes_model=config.media.agnes_model,
-                                    use_publisher_images=config.media.use_publisher_images,
-                                    use_news_photos=getattr(config.media, "use_news_photos", True),
-                                    cf_token=getattr(config.media, "cf_api_token", ""),
-                                    cf_account=getattr(config.media, "cf_account_id", ""),
-                                    hf_token=getattr(config.media, "hf_token", ""),
-                                    vision=(make_vision_check(config.llm.gemini_api_key)
-                                            if getattr(config.media, "vision_check", True) else None))
+            gemini = GeminiTTS(
+                config.llm.gemini_api_key, t.gemini_models, t.gemini_voice, t.gemini_fallback_voice
+            )
+        self.tts = TTSEngine(
+            voice=t.voice,
+            rate=t.rate,
+            pitch=t.pitch,
+            fallback_voice=t.fallback_voice,
+            strict=config.general.strict_mode,
+            provider_order=t.provider_order,
+            gemini=gemini,
+        )
+        self.media = MediaCollector(
+            pexels_key=config.media.pexels_api_key,
+            pixabay_key=config.media.pixabay_api_key,
+            cache_dir=config.media.cache_dir,
+            use_wikimedia=config.media.use_wikimedia,
+            use_openverse=config.media.use_openverse,
+            agnes_key=config.media.agnes_api_key,
+            agnes_model=config.media.agnes_model,
+            use_publisher_images=config.media.use_publisher_images,
+            use_news_photos=getattr(config.media, "use_news_photos", True),
+            cf_token=getattr(config.media, "cf_api_token", ""),
+            cf_account=getattr(config.media, "cf_account_id", ""),
+            hf_token=getattr(config.media, "hf_token", ""),
+            vision=(
+                make_vision_check(config.llm.gemini_api_key)
+                if getattr(config.media, "vision_check", True)
+                else None
+            ),
+        )
         self.renderer = VideoRenderer(config.video.width, config.video.height, config.video.fps)
         self.renderer.depth_motion = bool(getattr(config.video, "depth_motion", True))
 
@@ -92,9 +133,11 @@ class VideoProducerAgent(BaseAgent):
         hook = script.get("hook", "").strip()
         spoken = getattr(self.config.general, "channel_name_spoken", "") or self.config.general.channel_name
         # Fixed closing line: ask for like + subscribe and say the channel's name.
-        outro = (f"खबरें पसंद आईं तो वीडियो को लाइक कीजिए, और रोज़ की खबरों के लिए {spoken} को सब्सक्राइब कीजिए!"
-                 if is_news else
-                 f"जानकारी अच्छी लगी तो लाइक कीजिए, और ऐसी रोचक बातों के लिए {spoken} को सब्सक्राइब कीजिए!")
+        outro = (
+            f"खबरें पसंद आईं तो वीडियो को लाइक कीजिए, और रोज़ की खबरों के लिए {spoken} को सब्सक्राइब कीजिए!"
+            if is_news
+            else f"जानकारी अच्छी लगी तो लाइक कीजिए, और ऐसी रोचक बातों के लिए {spoken} को सब्सक्राइब कीजिए!"
+        )
         script["outro"] = outro
 
         # ---- beats (one voice segment each) + small visual parts inside every beat ----------------
@@ -108,15 +151,36 @@ class VideoProducerAgent(BaseAgent):
         today_scenes = [sc for sc in scenes if sc.get("section") == "today"]
         if not today_scenes and hook:
             first = (scenes[0].get("parts") or [{}])[0] if scenes else {}
-            beats.append({"kind": "hook", "text": hook, "chip": "", "category": "",
-                          "parts": [{"say": hook, "visual": first.get("visual", "") or topic_kw,
-                                     "entity": first.get("entity", "") or scenes[0].get("image_query", "") if scenes else "",
-                                     "search": first.get("search", "") or topic_kw, "source": first.get("source", ""),
-                                     "preferred": lead_image}]})
+            beats.append(
+                {
+                    "kind": "hook",
+                    "text": hook,
+                    "chip": "",
+                    "category": "",
+                    "parts": [
+                        {
+                            "say": hook,
+                            "visual": first.get("visual", "") or topic_kw,
+                            "entity": first.get("entity", "") or scenes[0].get("image_query", "")
+                            if scenes
+                            else "",
+                            "search": first.get("search", "") or topic_kw,
+                            "source": first.get("source", ""),
+                            "preferred": lead_image,
+                        }
+                    ],
+                }
+            )
         for i, s in enumerate(scenes):
-            parts = [dict(p) for p in (s.get("parts") or [])] or [{
-                "say": s["narration"], "visual": s.get("visual_keywords", ""), "entity": s.get("image_query", ""),
-                "search": s.get("visual_keywords", ""), "source": ""}]
+            parts = [dict(p) for p in (s.get("parts") or [])] or [
+                {
+                    "say": s["narration"],
+                    "visual": s.get("visual_keywords", ""),
+                    "entity": s.get("image_query", ""),
+                    "search": s.get("visual_keywords", ""),
+                    "source": "",
+                }
+            ]
             if is_news and s.get("section") != "today":
                 # date / rashifal / trading beats carry their own visual description (no article page)
                 url = (s.get("sources") or [""])[0]
@@ -132,8 +196,16 @@ class VideoProducerAgent(BaseAgent):
                 for p in parts:
                     if p.get("search") and topic_kw.lower().split()[0] not in p["search"].lower():
                         p["search"] = f"{topic_kw} {p['search']}"
-            beats.append({"kind": "item", "text": s["narration"], "chip": s.get("on_screen_text", ""),
-                          "category": s.get("category", ""), "parts": parts, "n": i + 1})
+            beats.append(
+                {
+                    "kind": "item",
+                    "text": s["narration"],
+                    "chip": s.get("on_screen_text", ""),
+                    "category": s.get("category", ""),
+                    "parts": parts,
+                    "n": i + 1,
+                }
+            )
         if is_news and any(s.get("section") for s in scenes):
             # Three sections, announced by the anchor like a TV bulletin: आज (date/parv → rashifal →
             # trading) → देश → दुनिया. The "today" block needs no announcement, it IS the opening.
@@ -147,11 +219,18 @@ class VideoProducerAgent(BaseAgent):
                         withsec.append(b)
                         continue
                     intl = sec == "international"
-                    withsec.append({"kind": "section", "text": "अब दुनिया की बड़ी खबरें।" if intl
-                                    else "अब देश की बड़ी खबरें।",
-                                    "big": "अंतरराष्ट्रीय" if intl else "राष्ट्रीय",
-                                    "small": "दुनिया की खबरें" if intl else "देश की खबरें",
-                                    "chip": "", "category": "", "parts": [], "section": sec})
+                    withsec.append(
+                        {
+                            "kind": "section",
+                            "text": "अब दुनिया की बड़ी खबरें।" if intl else "अब देश की बड़ी खबरें।",
+                            "big": "अंतरराष्ट्रीय" if intl else "राष्ट्रीय",
+                            "small": "दुनिया की खबरें" if intl else "देश की खबरें",
+                            "chip": "",
+                            "category": "",
+                            "parts": [],
+                            "section": sec,
+                        }
+                    )
                 if b["kind"] == "item":
                     b["section"] = sec
                 withsec.append(b)
@@ -167,7 +246,7 @@ class VideoProducerAgent(BaseAgent):
         if outro:
             beats.append({"kind": "outro", "text": outro, "chip": "", "category": "", "parts": []})
 
-        _dash = str.maketrans({c: "-" for c in "\u2010\u2011\u2012\u2013\u2014\u2015\u2212"})
+        _dash = str.maketrans(dict.fromkeys("‐‑‒–—―−", "-"))
         for b in beats:  # fonts lack the special hyphens (shows as a box)
             b["chip"] = (b.get("chip") or "").translate(_dash)
             b["category"] = (b.get("category") or "").translate(_dash)
@@ -198,7 +277,7 @@ class VideoProducerAgent(BaseAgent):
         tempo = 1.0
         max_d = vcfg.news_max_duration if is_news else vcfg.max_duration
         if total_audio > max_d:
-            tempo = min(total_audio / max_d, 1.06)   # never chipmunk the anchor
+            tempo = min(total_audio / max_d, 1.06)  # never chipmunk the anchor
             self.logger.warning("Voice %.1fs > %ss — tempo %.3f", total_audio, max_d, tempo)
 
         # ---- 2. one picture per small part (parallel) -------------------------
@@ -221,11 +300,22 @@ class VideoProducerAgent(BaseAgent):
         scored = [a.match for a in assets.values() if a and getattr(a, "match", -1) >= 0]
         avg_match = sum(scored) / len(scored) if scored else -1
         fig = {"avg_match": round(avg_match, 3), "picture_parts": len(scored), "no_picture_parts": missing}
-        self.logger.info("visual↔voice match: %d pictures, avg %.2f, %d parts without a picture",
-                         len(scored), avg_match, missing)
+        self.logger.info(
+            "visual↔voice match: %d pictures, avg %.2f, %d parts without a picture",
+            len(scored),
+            avg_match,
+            missing,
+        )
+        from core import visual_ownership as vo
+
+        ownership = vo.build(beats, assets)
+        own_problems = vo.validate(ownership)
+        if own_problems:
+            self.logger.warning("visual ownership: %s", own_problems)
         if avg_match >= 0 and avg_match < 0.34:
-            self.logger.warning("pictures are weakly matched to the narration (%.2f) — check the visual prompts",
-                                avg_match)
+            self.logger.warning(
+                "pictures are weakly matched to the narration (%.2f) — check the visual prompts", avg_match
+            )
 
         # ---- 3. motion-graphics layers --------------------------------------
         # Editor Director: today's look (different every day, learns from yesterday's review)
@@ -242,11 +332,14 @@ class VideoProducerAgent(BaseAgent):
                 self.renderer.ticker = compose_ticker(composer, str(out_dir / "ticker.png"), heads)
                 ticker_y = self.renderer.ticker_y
         fx_cycle = recipe.get("cut_fx") or ["flash"]
-        default_badge = "आज की बड़ी खबरें" if is_news else CATEGORY_BADGES.get(research.get("day_name", ""), "रोचक जानकारी")
+        default_badge = (
+            "आज की बड़ी खबरें" if is_news else CATEGORY_BADGES.get(research.get("day_name", ""), "रोचक जानकारी")
+        )
         date_label = self._date_label()
         n_items = sum(1 for b in beats if b["kind"] == "item")
         total_clips = len(seg_owner)
         clips: List[SceneClip] = []
+        card_only: List[Dict[str, Any]] = []
         clip_meta: List[Dict[str, Any]] = []
         credits: List[str] = []
         first_image = None
@@ -265,17 +358,44 @@ class VideoProducerAgent(BaseAgent):
                 bg = str(out_dir / f"bg_{i:03d}_{k}.jpg")
                 chip = None
                 if b["kind"] == "hook":
-                    big = script.get("title", "")[:60] if is_news else (scenes[0].get("on_screen_text", "") if scenes else "")
-                    compose_title_card(composer, bg, big or hook[:40], date_label, asset.path if asset else None, seed=ci)
+                    big = (
+                        script.get("title", "")[:60]
+                        if is_news
+                        else (scenes[0].get("on_screen_text", "") if scenes else "")
+                    )
+                    compose_title_card(
+                        composer, bg, big or hook[:40], date_label, asset.path if asset else None, seed=ci
+                    )
                 elif b["kind"] == "section":
-                    nxt = next((assets.get((j, 0)) for j in range(i + 1, len(beats)) if assets.get((j, 0))), None)
-                    compose_title_card(composer, bg, b["big"], b["small"], nxt.path if nxt else first_image, seed=ci)
+                    nxt = next(
+                        (assets.get((j, 0)) for j in range(i + 1, len(beats)) if assets.get((j, 0))), None
+                    )
+                    compose_title_card(
+                        composer, bg, b["big"], b["small"], nxt.path if nxt else first_image, seed=ci
+                    )
                 elif b["kind"] == "outro":
-                    compose_title_card(composer, bg, "लाइक + सब्सक्राइब", self.config.general.channel_name,
-                                       first_image, seed=ci)
+                    compose_title_card(
+                        composer,
+                        bg,
+                        "लाइक + सब्सक्राइब",
+                        self.config.general.channel_name,
+                        first_image,
+                        seed=ci,
+                    )
                 else:
-                    composer.compose_background(asset.path if asset else None, bg, seed=ci,
-                                                card_text="" if asset else b["chip"])
+                    if not asset and b["kind"] == "item":
+                        # no picture for a story line: this is the "empty slide" the channel must never ship
+                        card_only.append(
+                            {
+                                "beat": i,
+                                "part": k,
+                                "say": p.get("say", "")[:80],
+                                "visual": p.get("visual", "")[:80],
+                            }
+                        )
+                    composer.compose_background(
+                        asset.path if asset else None, bg, seed=ci, card_text="" if asset else b["chip"]
+                    )
                     if asset and asset.source == "ai":
                         _stamp(bg, "सांकेतिक चित्र (AI)")
                     if vcfg.show_headline_chips and b["chip"] and asset and k == 0:
@@ -285,23 +405,51 @@ class VideoProducerAgent(BaseAgent):
                 else:
                     counter = f"{b['n']:02d}/{n_items}" if (is_news and b["kind"] == "item") else ""
                 badge = (b.get("category") or default_badge) if b["kind"] not in ("outro", "section") else ""
-                frame = compose_frame(composer, str(out_dir / f"ov_{i:03d}_{k}.png"), badge, ci, total_clips,
-                                      counter, date_label if not is_news else "",
-                                      ticker_y=ticker_y if b["kind"] == "item" else 0,
-                                      stat=_stat(p.get("say", "")) if b["kind"] == "item" and k > 0 else "")
+                frame = compose_frame(
+                    composer,
+                    str(out_dir / f"ov_{i:03d}_{k}.png"),
+                    badge,
+                    ci,
+                    total_clips,
+                    counter,
+                    date_label if not is_news else "",
+                    ticker_y=ticker_y if b["kind"] == "item" else 0,
+                    stat=_stat(p.get("say", "")) if b["kind"] == "item" and k > 0 else "",
+                )
                 if b["kind"] in ("section", "outro"):
                     fx = "dip"
                 elif k == 0:  # a new story: one clean broadcast transition
                     fx = fx_cycle[b.get("n", ci) % len(fx_cycle)]
-                else:         # next line of the same story: straight cut, like TV news
+                else:  # next line of the same story: straight cut, like TV news
                     fx = "cut"
-                clips.append(SceneClip(bg, frame, pdur, chip=chip, story_start=(k == 0), fx=fx,
-                                       ticker=bool(ticker_y) and b["kind"] == "item",
-                                       video=(asset.video if asset and b["kind"] == "item"
-                                              and getattr(asset, "video", "") else ""),
-                                       depth=bool(asset and b["kind"] == "item" and asset.source != "ai")))
-                clip_meta.append({"beat": i, "part": k, "kind": b["kind"], "bg": bg, "chip": b["chip"],
-                                  "spec": dict(p, _part=k), "asset": asset})
+                clips.append(
+                    SceneClip(
+                        bg,
+                        frame,
+                        pdur,
+                        chip=chip,
+                        story_start=(k == 0),
+                        fx=fx,
+                        ticker=bool(ticker_y) and b["kind"] == "item",
+                        video=(
+                            asset.video
+                            if asset and b["kind"] == "item" and getattr(asset, "video", "")
+                            else ""
+                        ),
+                        depth=bool(asset and b["kind"] == "item" and asset.source != "ai"),
+                    )
+                )
+                clip_meta.append(
+                    {
+                        "beat": i,
+                        "part": k,
+                        "kind": b["kind"],
+                        "bg": bg,
+                        "chip": b["chip"],
+                        "spec": dict(p, _part=k),
+                        "asset": asset,
+                    }
+                )
                 ci += 1
 
         # ---- 4. render ---------------------------------------------------------
@@ -313,9 +461,16 @@ class VideoProducerAgent(BaseAgent):
             except Exception as exc:
                 self.logger.warning("captions skipped: %s", exc)
         self._captions_ass = captions
-        self.renderer.render(clips, voice.audio_path, final_path, music=vcfg.background_music,
-                             music_volume=vcfg.music_volume, tempo=tempo, sfx=vcfg.sound_effects,
-                             captions=captions)
+        self.renderer.render(
+            clips,
+            voice.audio_path,
+            final_path,
+            music=vcfg.background_music,
+            music_volume=vcfg.music_volume,
+            tempo=tempo,
+            sfx=vcfg.sound_effects,
+            captions=captions,
+        )
 
         try:
             review = editor.review(final_path, recipe, str(out_dir), learn=False)
@@ -323,14 +478,13 @@ class VideoProducerAgent(BaseAgent):
             review = {"score": None, "notes": [str(exc)[:100]], "bad_tiles": []}
         # ---- 5. scene-level re-edit: replace the pictures the editor flagged, render once more ----
         try:
-            final_path, review = self._reedit(editor, recipe, review, clips, clip_meta, composer, voice, vcfg,
-                                              tempo, final_path, out_dir)
+            final_path, review = self._reedit(
+                editor, recipe, review, clips, clip_meta, composer, voice, vcfg, tempo, final_path, out_dir
+            )
         except Exception as exc:
             self.logger.warning("re-edit skipped: %s", exc)
-        try:
+        with contextlib.suppress(Exception):
             editor._learn(recipe, review)
-        except Exception:
-            pass
         duration = probe_duration(final_path)
         qa = _render_qa(final_path)
         self.logger.info("Render QA: %s", qa)
@@ -350,9 +504,11 @@ class VideoProducerAgent(BaseAgent):
                 storage_urls = store.upload_video(
                     video_id=kwargs.get("video_id", out_dir_path.name),
                     files={k: v for k, v in candidates.items() if v and Path(v).exists()},
-                    meta={"title": (script.get("title") or "")[:200],
-                          "duration_sec": round(duration, 1),
-                          "voice_provider": voice.provider},
+                    meta={
+                        "title": (script.get("title") or "")[:200],
+                        "duration_sec": round(duration, 1),
+                        "voice_provider": voice.provider,
+                    },
                 )
                 if storage_urls:
                     self.logger.info("HF storage: %d artefact(s) mirrored", len(storage_urls))
@@ -361,19 +517,35 @@ class VideoProducerAgent(BaseAgent):
 
         return AgentResult(
             success=ok,
-            data={"video_path": final_path, "audio_path": voice.audio_path, "captions_srt": srt_path, "duration": round(duration, 1),
-                  "first_image": first_image, "media_credits": list(dict.fromkeys(credits)),
-                  "voice_provider": voice.provider, "editor_recipe": {k: v for k, v in recipe.items() if k != "notes"},
-                  "editor_review": review, "render_qa": qa, "beats": len(beats), "visual_parts": len(clips),
-                  "images_found": sum(1 for a in assets.values() if a),
-                  "ai_images": sum(1 for a in assets.values() if a and a.source == "ai"),
-                  "visual_match": fig, "storage_urls": storage_urls},
+            data={
+                "video_path": final_path,
+                "audio_path": voice.audio_path,
+                "captions_srt": srt_path,
+                "duration": round(duration, 1),
+                "first_image": first_image,
+                "media_credits": list(dict.fromkeys(credits)),
+                "voice_provider": voice.provider,
+                "editor_recipe": {k: v for k, v in recipe.items() if k != "notes"},
+                "editor_review": review,
+                "render_qa": qa,
+                "beats": len(beats),
+                "visual_parts": len(clips),
+                "images_found": sum(1 for a in assets.values() if a),
+                "ai_images": sum(1 for a in assets.values() if a and a.source == "ai"),
+                "visual_match": fig,
+                "card_only_parts": card_only,
+                "visual_ownership": [o.to_dict() for o in ownership],
+                "ownership_problems": own_problems,
+                "storage_urls": storage_urls,
+            },
             errors=[] if ok else ["rendered video missing or too small"],
         )
 
-    def _reedit(self, editor, recipe, review, clips, clip_meta, composer, voice, vcfg, tempo, final_path, out_dir):
+    def _reedit(
+        self, editor, recipe, review, clips, clip_meta, composer, voice, vcfg, tempo, final_path, out_dir
+    ):
         score, bad = review.get("score"), review.get("bad_tiles") or []
-        if not score or score >= 8.5 or not bad:   # reviewer bar: 8.5/10
+        if not score or score >= 8.5 or not bad:  # reviewer bar: 8.5/10
             return final_path, review
         starts, t = [], 0.0
         for c in clips:
@@ -395,11 +567,20 @@ class VideoProducerAgent(BaseAgent):
             dest = Path(out_dir) / f"fix_{idx:03d}.jpg"
             old_src = getattr(m["asset"], "path", "")
             alt = None
-            for fn in (lambda: spec.get("news_query") and self.media._news_photo(spec["news_query"], dest,
-                                                                                int(spec.get("_part", 0)) + 3,
-                                                                                cycle=False),
-                       lambda: spec.get("entity") and self.media._wikipedia_exact(spec["entity"], dest),
-                       lambda: self.media._cloudflare(spec.get("visual") or spec.get("search", ""), dest, "news")):
+
+            # bind this iteration's values: a late-bound closure here used to reuse the LAST spec
+            def _news(spec=spec, dest=dest):
+                return spec.get("news_query") and self.media._news_photo(
+                    spec["news_query"], dest, int(spec.get("_part", 0)) + 3, cycle=False
+                )
+
+            def _entity(spec=spec, dest=dest):
+                return spec.get("entity") and self.media._wikipedia_exact(spec["entity"], dest)
+
+            def _ai(spec=spec, dest=dest):
+                return self.media._cloudflare(spec.get("visual") or spec.get("search", ""), dest, "news")
+
+            for fn in (_news, _entity, _ai):
                 try:
                     alt = fn()
                 except Exception:
@@ -417,9 +598,16 @@ class VideoProducerAgent(BaseAgent):
             return final_path, review
         self.logger.info("Re-edit: replaced %d flagged pictures, rendering again", replaced)
         second = str(Path(out_dir) / "final_short_v2.mp4")
-        self.renderer.render(clips, voice.audio_path, second, music=vcfg.background_music,
-                             music_volume=vcfg.music_volume, tempo=tempo, sfx=vcfg.sound_effects,
-                             captions=getattr(self, "_captions_ass", None))
+        self.renderer.render(
+            clips,
+            voice.audio_path,
+            second,
+            music=vcfg.background_music,
+            music_volume=vcfg.music_volume,
+            tempo=tempo,
+            sfx=vcfg.sound_effects,
+            captions=getattr(self, "_captions_ass", None),
+        )
         if not Path(second).exists():
             return final_path, review
         review2 = editor.review(second, recipe, str(out_dir), learn=False)
@@ -433,6 +621,7 @@ class VideoProducerAgent(BaseAgent):
         """Word-synced Hindi captions. Each picture has its own voiced line, so words are timed inside that
         line's exact audio window (weighted by word length) -> captions stay locked to the voice."""
         from video.subtitle_generator import SubtitleGenerator
+
         words, t = [], 0.0
         for c, m in zip(clips, clip_meta):
             dur = c.duration / (tempo or 1.0)
@@ -452,13 +641,16 @@ class VideoProducerAgent(BaseAgent):
         if not words:
             return None, None
         gen = SubtitleGenerator()
-        ass = gen.generate_ass(words, str(Path(out_dir) / "captions.ass"), highlight_color="#FFD60A",
-                               font_size=112, margin_v=730)
+        ass = gen.generate_ass(
+            words, str(Path(out_dir) / "captions.ass"), highlight_color="#FFD60A", font_size=112, margin_v=730
+        )
         srt = gen.generate_srt_from_words(words, str(Path(out_dir) / "captions.srt"))
         return ass, srt
 
 
-_NUM = re.compile(r"(₹\s?[\d,.]+\s?(?:करोड़|लाख|हज़ार|हजार)?|[\d,.]+\s?(?:%|प्रतिशत|करोड़|लाख|हज़ार|हजार|किलो|किमी|मीटर|डॉलर|रुपये|साल|लोगों|लोग))")
+_NUM = re.compile(
+    r"(₹\s?[\d,.]+\s?(?:करोड़|लाख|हज़ार|हजार)?|[\d,.]+\s?(?:%|प्रतिशत|करोड़|लाख|हज़ार|हजार|किलो|किमी|मीटर|डॉलर|रुपये|साल|लोगों|लोग))"
+)
 
 
 def _stat(text: str) -> str:
@@ -473,11 +665,27 @@ def _stat(text: str) -> str:
 def _render_qa(path: str) -> dict:
     """Post-render self-check (like a QC desk): black frames and dead air in the final MP4."""
     import subprocess
+
     out = {"black_s": 0.0, "silence_s": 0.0}
     try:
-        r = subprocess.run(["ffmpeg", "-hide_banner", "-i", path, "-vf", "blackdetect=d=0.4:pix_th=0.08",
-                            "-af", "silencedetect=n=-45dB:d=1.2", "-f", "null", "-"],
-                           capture_output=True, text=True, timeout=300)
+        r = subprocess.run(
+            [
+                "ffmpeg",
+                "-hide_banner",
+                "-i",
+                path,
+                "-vf",
+                "blackdetect=d=0.4:pix_th=0.08",
+                "-af",
+                "silencedetect=n=-45dB:d=1.2",
+                "-f",
+                "null",
+                "-",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=300,
+        )
         log = r.stderr
         out["black_s"] = round(sum(float(x) for x in re.findall(r"black_duration:([\d.]+)", log)), 2)
         out["silence_s"] = round(sum(float(x) for x in re.findall(r"silence_duration: ([\d.]+)", log)), 2)

@@ -12,14 +12,15 @@ import sqlite3
 import threading
 import uuid
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta, timezone
-from enum import Enum
+from datetime import UTC, datetime, timedelta
+from enum import StrEnum
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 
-class PipelineState(str, Enum):
+class PipelineState(StrEnum):
     """Stages a video moves through."""
+
     PENDING = "pending"
     RESEARCHING = "researching"
     SCRIPTING = "scripting"
@@ -34,6 +35,7 @@ class PipelineState(str, Enum):
 @dataclass
 class VideoState:
     """Runtime representation of a video's pipeline state."""
+
     video_id: str
     video_type: str  # "news" | "knowledge"
     state: PipelineState = PipelineState.PENDING
@@ -111,7 +113,7 @@ class StateManager:
 
     @staticmethod
     def _now() -> str:
-        return datetime.now(timezone.utc).isoformat()
+        return datetime.now(UTC).isoformat()
 
     # ------------------------------------------------------------------
     # Video state CRUD
@@ -142,11 +144,17 @@ class StateManager:
                     youtube_id, youtube_url)
                    VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
                 (
-                    vs.video_id, vs.video_type, vs.state.value,
-                    vs.topic_category, vs.title,
-                    vs.created_at, vs.updated_at,
-                    json.dumps(vs.checkpoint_data), vs.error_message,
-                    vs.youtube_id, vs.youtube_url,
+                    vs.video_id,
+                    vs.video_type,
+                    vs.state.value,
+                    vs.topic_category,
+                    vs.title,
+                    vs.created_at,
+                    vs.updated_at,
+                    json.dumps(vs.checkpoint_data),
+                    vs.error_message,
+                    vs.youtube_id,
+                    vs.youtube_url,
                 ),
             )
             conn.commit()
@@ -202,9 +210,7 @@ class StateManager:
         """Fetch a single video state by ID."""
         with self._lock:
             conn = self._conn()
-            row = conn.execute(
-                "SELECT * FROM video_states WHERE video_id = ?", (video_id,)
-            ).fetchone()
+            row = conn.execute("SELECT * FROM video_states WHERE video_id = ?", (video_id,)).fetchone()
             conn.close()
         if row is None:
             return None
@@ -220,7 +226,7 @@ class StateManager:
 
     def get_today_videos(self) -> List[VideoState]:
         """Return all videos created today (UTC)."""
-        today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        today = datetime.now(UTC).strftime("%Y-%m-%d")
         with self._lock:
             conn = self._conn()
             rows = conn.execute(
@@ -233,9 +239,7 @@ class StateManager:
     def _query_by_state(self, state: PipelineState) -> List[VideoState]:
         with self._lock:
             conn = self._conn()
-            rows = conn.execute(
-                "SELECT * FROM video_states WHERE state = ?", (state.value,)
-            ).fetchall()
+            rows = conn.execute("SELECT * FROM video_states WHERE state = ?", (state.value,)).fetchall()
             conn.close()
         return [self._row_to_state(r) for r in rows]
 
@@ -259,9 +263,7 @@ class StateManager:
     # Checkpoints
     # ------------------------------------------------------------------
 
-    def save_checkpoint(
-        self, video_id: str, stage: str, data: Dict[str, Any]
-    ) -> None:
+    def save_checkpoint(self, video_id: str, stage: str, data: Dict[str, Any]) -> None:
         """Save or update a checkpoint for a pipeline stage."""
         now = self._now()
         with self._lock:
@@ -277,9 +279,7 @@ class StateManager:
             conn.commit()
             conn.close()
 
-    def load_checkpoint(
-        self, video_id: str, stage: str
-    ) -> Optional[Dict[str, Any]]:
+    def load_checkpoint(self, video_id: str, stage: str) -> Optional[Dict[str, Any]]:
         """Load checkpoint data for a given stage, or ``None``."""
         with self._lock:
             conn = self._conn()
@@ -313,9 +313,12 @@ class StateManager:
                    (agent_name, video_id, action, result_json, error, timestamp)
                    VALUES (?, ?, ?, ?, ?, ?)""",
                 (
-                    agent_name, video_id, action,
+                    agent_name,
+                    video_id,
+                    action,
                     json.dumps(result or {}, ensure_ascii=False),
-                    error, now,
+                    error,
+                    now,
                 ),
             )
             conn.commit()
@@ -327,17 +330,12 @@ class StateManager:
 
     def cleanup_old_states(self, days: int = 30) -> int:
         """Delete video states older than *days*. Returns count deleted."""
-        cutoff = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
+        cutoff = (datetime.now(UTC) - timedelta(days=days)).isoformat()
         with self._lock:
             conn = self._conn()
-            cur = conn.execute(
-                "DELETE FROM video_states WHERE created_at < ?", (cutoff,)
-            )
+            cur = conn.execute("DELETE FROM video_states WHERE created_at < ?", (cutoff,))
             deleted = cur.rowcount
-            conn.execute(
-                "DELETE FROM checkpoints WHERE video_id NOT IN "
-                "(SELECT video_id FROM video_states)"
-            )
+            conn.execute("DELETE FROM checkpoints WHERE video_id NOT IN (SELECT video_id FROM video_states)")
             conn.commit()
             conn.close()
         return deleted

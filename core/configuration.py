@@ -36,10 +36,17 @@ class GeneralConfig:
 @dataclass
 class LLMConfig:
     # Providers are tried in this order; any provider without a key is skipped.
-    provider_order: List[str] = field(default_factory=lambda: [
-        # Ollama dropped: free tier needs paid credits (HTTP 402).
-        "gemini", "mistral", "groq", "agnes", "nvidia", "openrouter",
-    ])
+    provider_order: List[str] = field(
+        default_factory=lambda: [
+            # Ollama dropped: free tier needs paid credits (HTTP 402).
+            "gemini",
+            "mistral",
+            "groq",
+            "agnes",
+            "nvidia",
+            "openrouter",
+        ]
+    )
     models: Dict[str, List[str]] = field(default_factory=dict)
     # Stage routing: {"quality": {"gemini": ["gemini-3.8-flash"]}} — the
     # listed (provider, model) pairs go first for calls made with tier="quality".
@@ -54,7 +61,7 @@ class LLMConfig:
     agnes_api_key: str = ""
     # Failover pools: provider -> extra keys from YT_<PROVIDER>_API_KEY_2..9
     extra_keys: Dict[str, List[str]] = field(default_factory=dict)
-    max_keys_per_provider: int = 2   # caps chain length per provider
+    max_keys_per_provider: int = 2  # caps chain length per provider
     temperature: float = 0.7
     max_tokens: int = 4096
     timeout_sec: int = 90
@@ -87,20 +94,84 @@ class LLMConfig:
     def key_count(self) -> int:
         return sum(len(v) for v in self.key_pool().values())
 
+    def __post_init__(self) -> None:
+        """A bare LLMConfig() must still see the environment (that is what the wiring test asserts).
+
+        Each call fails over to the next key, so environment keys are collected into the pool.
+        """
+        aliases = {
+            "gemini": ("YT_GEMINI_API_KEY", "GEMINI_API_KEY"),
+            "groq": ("YT_GROQ_API_KEY", "GROQ_API_KEY"),
+            "mistral": ("YT_MISTRAL_API_KEY", "MISTRAL_API_KEY"),
+            "openrouter": ("YT_OPENROUTER_API_KEY", "OPENROUTER_API_KEY"),
+            "nvidia": ("YT_NVIDIA_API_KEY", "NVIDIA_API_KEY"),
+            "ollama": ("YT_OLLAMA_API_KEY", "OLLAMA_API_KEY"),
+        }
+        for provider, names in aliases.items():
+            if getattr(self, f"{provider}_api_key"):
+                continue
+            for name in names:
+                if os.environ.get(name):
+                    setattr(self, f"{provider}_api_key", os.environ[name])
+                    break
+        # Agnes has no dedicated YT_ variable in older setups: it mirrors the media key.
+        if not self.agnes_api_key:
+            self.agnes_api_key = os.environ.get("YT_AGNES_API_KEY") or os.environ.get("AGNES_API_KEY", "")
+        # YT_<PROVIDER>_API_KEYS_EXTRA (comma list) and YT_<PROVIDER>_API_KEY_2..9 (numbered)
+        for provider in ("gemini", "groq", "mistral", "openrouter", "nvidia", "agnes"):
+            bucket = list(self.extra_keys.get(provider) or [])
+            for raw in (os.environ.get(f"YT_{provider.upper()}_API_KEYS_EXTRA") or "").split(","):
+                if raw.strip() and raw.strip() not in bucket:
+                    bucket.append(raw.strip())
+            for n in range(2, 10):
+                raw = os.environ.get(f"YT_{provider.upper()}_API_KEY_{n}")
+                if raw and raw.strip() not in bucket:
+                    bucket.append(raw.strip())
+            if bucket:
+                self.extra_keys[provider] = bucket
+        # legacy numbered keys also used for gemini in older workflows
+        for n in range(2, 10):
+            raw = os.environ.get(f"GEMINI_API_KEY_{n}")
+            if raw and raw.strip() not in (self.extra_keys.get("gemini") or []):
+                self.extra_keys.setdefault("gemini", []).append(raw.strip())
+
     def has_any_key(self) -> bool:
-        return any(v for v in self.keys().values())
+        """True if the provider has a usable key in EITHER the primary slot or the extra pool.
+
+        The old version only looked at the primary keys, so a provider configured purely with
+        YT_<PROVIDER>_API_KEYS_EXTRA was reported as having no credentials and every call
+        skipped it — capacity was silently ignored.
+        """
+        return any(v for v in self.key_pool().values())
+
+    def __contains__(self, provider: str) -> bool:
+        """`"agnes" in config.llm` -> is this provider part of the routing chain?
+
+        Membership is about capability/configuration (provider_order + keys()), not about a key
+        being present right now — the circuit breaker decides that at call time.
+        """
+        name = str(provider)
+        return name in self.provider_order or name in self.keys() or bool(self.extra_keys.get(name))
+
+    def __iter__(self):
+        return iter([p for p, v in self.key_pool().items() if v])
 
 
 @dataclass
 class TTSConfig:
     provider: str = "edge-tts"
-    voice: str = "hi-IN-MadhurNeural"
-    fallback_voice: str = "hi-IN-SwaraNeural"
+    voice: str = "hi-IN-SwaraNeural"  # female anchor (news identity)
+    fallback_voice: str = "hi-IN-SwaraNeural"  # the only other Hindi edge voice is male
     rate: str = "+8%"
     pitch: str = "+0Hz"
     provider_order: List[str] = field(default_factory=lambda: ["gemini", "edge"])
-    gemini_models: List[str] = field(default_factory=lambda: [
-        "gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts", "gemini-2.5-flash-preview-tts"])
+    gemini_models: List[str] = field(
+        default_factory=lambda: [
+            "gemini-3.8-flash-tts",
+            "gemini-3.8-flash-lite-tts",
+            "gemini-2.5-flash-preview-tts",
+        ]
+    )
     gemini_voice: str = "auto"
     gemini_fallback_voice: str = "Charon"
     news_style: str = "energetic, confident Hindi TV news anchor, fast crisp delivery"
@@ -125,8 +196,8 @@ class VideoConfig:
     music_volume: float = 0.10
     news_headline_count: int = 20
     show_headline_chips: bool = True
-    burn_captions: bool = True        # word-synced Hindi captions (audit 2026-11-08)
-    depth_motion: bool = True         # real news photos play with 3D depth motion (2026-11-10)
+    burn_captions: bool = True  # word-synced Hindi captions (audit 2026-11-08)
+    depth_motion: bool = True  # real news photos play with 3D depth motion (2026-11-10)
     sound_effects: bool = True
 
 
@@ -163,15 +234,15 @@ class MediaConfig:
     pexels_api_key: str = ""
     pixabay_api_key: str = ""
     hf_token: str = ""
-    hf_repo_id: str = ""            # HF dataset repo for artefact storage (free)
+    hf_repo_id: str = ""  # HF dataset repo for artefact storage (free)
     hf_storage_private: bool = True
     agnes_api_key: str = ""
     agnes_model: str = "agnes-image-2.5-flash"
-    use_publisher_images: bool = True    # story's own RSS photo (owner chose real news photos, 2026-11-08)
-    use_news_photos: bool = True         # real photo of the same event from the latest news articles (Bing News)
-    cf_api_token: str = ""               # Cloudflare Workers AI (free FLUX images) - backup AI artist
+    use_publisher_images: bool = True  # story's own RSS photo (owner chose real news photos, 2026-11-08)
+    use_news_photos: bool = True  # real photo of the same event from the latest news articles (Bing News)
+    cf_api_token: str = ""  # Cloudflare Workers AI (free FLUX images) - backup AI artist
     cf_account_id: str = ""
-    vision_check: bool = True            # Gemini looks at stock/commons photos and rejects unrelated ones
+    vision_check: bool = True  # Gemini looks at stock/commons photos and rejects unrelated ones
     use_openverse: bool = True
     use_wikimedia: bool = True
     cache_dir: str = "data/media_cache"
@@ -183,9 +254,15 @@ class MediaConfig:
 class SEOConfig:
     max_title_length: int = 100
     max_description_length: int = 5000
-    default_hashtags: List[str] = field(default_factory=lambda: [
-        "#shorts", "#hindi", "#facts", "#india", "#knowledge",
-    ])
+    default_hashtags: List[str] = field(
+        default_factory=lambda: [
+            "#shorts",
+            "#hindi",
+            "#facts",
+            "#india",
+            "#knowledge",
+        ]
+    )
 
 
 @dataclass
@@ -270,9 +347,16 @@ def _load_yaml(path: Path) -> Dict[str, Any]:
 
 def _sections(cfg: AppConfig) -> Dict[str, Any]:
     return {
-        "general": cfg.general, "llm": cfg.llm, "tts": cfg.tts, "video": cfg.video,
-        "youtube": cfg.youtube, "telegram": cfg.telegram, "database": cfg.database,
-        "media": cfg.media, "seo": cfg.seo, "editorial_calendar": cfg.editorial_calendar,
+        "general": cfg.general,
+        "llm": cfg.llm,
+        "tts": cfg.tts,
+        "video": cfg.video,
+        "youtube": cfg.youtube,
+        "telegram": cfg.telegram,
+        "database": cfg.database,
+        "media": cfg.media,
+        "seo": cfg.seo,
+        "editorial_calendar": cfg.editorial_calendar,
     }
 
 
@@ -317,7 +401,7 @@ def _apply_env(cfg: AppConfig) -> None:
     for env_key, raw in os.environ.items():
         if not env_key.startswith("YT_") or "_API_KEY_" not in env_key:
             continue
-        head, _, tail = env_key[len("YT_"):].partition("_API_KEY_")
+        head, _, tail = env_key[len("YT_") :].partition("_API_KEY_")
         if not tail.isdigit() or not raw.strip():
             continue
         provider = head.lower()
@@ -328,7 +412,7 @@ def _apply_env(cfg: AppConfig) -> None:
     for env_key, raw in os.environ.items():
         if not env_key.startswith("YT_") or not env_key.endswith("_API_KEYS_EXTRA"):
             continue
-        provider = env_key[len("YT_"):-len("_API_KEYS_EXTRA")].lower()
+        provider = env_key[len("YT_") : -len("_API_KEYS_EXTRA")].lower()
         for value in (v.strip() for v in raw.split(",") if v.strip()):
             pools.setdefault(provider, []).append(value)
 
@@ -357,7 +441,9 @@ def validate_config(cfg: AppConfig) -> List[str]:
     if not cfg.telegram.bot_token:
         warnings.append("Telegram bot token not set. Notifications disabled.")
     if not cfg.general.dry_run and not cfg.youtube.token_json:
-        warnings.append("YOUTUBE_TOKEN_JSON missing: uploads cannot happen. Run scripts/get_youtube_token.py once.")
+        warnings.append(
+            "YOUTUBE_TOKEN_JSON missing: uploads cannot happen. Run scripts/get_youtube_token.py once."
+        )
     if not cfg.media.pexels_api_key and not cfg.media.pixabay_api_key:
         warnings.append("No Pexels/Pixabay key: using Wikimedia/Openverse + designed cards for visuals.")
     return warnings

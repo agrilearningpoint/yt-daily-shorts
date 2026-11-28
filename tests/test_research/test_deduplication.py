@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
+
 from research.deduplication import deduplicate_articles, jaccard_similarity
 from research.rss_reader import RawArticle
 
@@ -18,10 +19,22 @@ def test_jaccard_similarity():
 
 
 def test_deduplicate_articles():
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     a1 = RawArticle("ISRO launches new rocket successfully", "https://isro.gov.in/1", "summary", now, "ISRO")
-    a2 = RawArticle("ISRO launches new rocket successfully from Sriharikota", "https://thehindu.com/1", "summary", now, "The Hindu")
-    a3 = RawArticle("Government introduces new semiconductor incentive policy", "https://pib.gov.in/2", "summary", now, "PIB")
+    a2 = RawArticle(
+        "ISRO launches new rocket successfully from Sriharikota",
+        "https://thehindu.com/1",
+        "summary",
+        now,
+        "The Hindu",
+    )
+    a3 = RawArticle(
+        "Government introduces new semiconductor incentive policy",
+        "https://pib.gov.in/2",
+        "summary",
+        now,
+        "PIB",
+    )
 
     unique = deduplicate_articles([a1, a2, a3], threshold=0.4)
     assert len(unique) == 2

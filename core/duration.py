@@ -3,6 +3,7 @@
 Script Manager, Quality Manager and the post-render check all use these, so a
 script the writer accepts can never be rejected later for length.
 """
+
 from __future__ import annotations
 
 from typing import Any, Dict, List, Tuple
@@ -13,8 +14,8 @@ _BASE_WORDS_PER_SEC = {"news": 2.3, "knowledge": 2.4}
 VOICE_SPEED = 1.2
 # Everything that estimates length must use these, or a script the writer accepts gets rejected later.
 WORDS_PER_SEC = {k: round(v * VOICE_SPEED, 3) for k, v in _BASE_WORDS_PER_SEC.items()}
-SHORTS_HARD_LIMIT = 179.0                         # YouTube Shorts max is 180 s
-MIN_NEWS_STORIES = 12                             # below this we skip the day instead of padding with old news
+SHORTS_HARD_LIMIT = 179.0  # YouTube Shorts max is 180 s
+MIN_NEWS_STORIES = 12  # below this we skip the day instead of padding with old news
 
 
 def words_of(script: Dict[str, Any]) -> int:
@@ -38,9 +39,14 @@ def news_targets(cfg_video, items: List[Dict[str, Any]]) -> Dict[str, int]:
     full = cfg_video.news_national_count + cfg_video.news_international_count
     seconds = round(cfg_video.news_target_duration * max(nat + intl, 1) / full)
     seconds = max(55, min(seconds, cfg_video.news_target_duration))
-    return {"national": nat, "international": intl, "total": nat + intl, "seconds": seconds,
-            "min_national": max(1, nat - 6) if nat > 8 else nat,
-            "min_international": min(intl, 5)}
+    return {
+        "national": nat,
+        "international": intl,
+        "total": nat + intl,
+        "seconds": seconds,
+        "min_national": max(1, nat - 6) if nat > 8 else nat,
+        "min_international": min(intl, 5),
+    }
 
 
 def bounds(cfg_video, video_type: str, targets: Dict[str, int] | None = None) -> Tuple[float, float]:

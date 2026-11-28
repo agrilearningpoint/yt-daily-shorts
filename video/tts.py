@@ -28,7 +28,15 @@ import requests
 
 logger = logging.getLogger("video.tts")
 
+# Verified against the edge-tts Hindi catalogue: these are the two Hindi neural voices and
+# their genders. The news channel is a female anchor (owner, 2026-11-11), so both the primary
+# and the fallback must be female — a fallback that flips gender is an identity failure.
 HINDI_VOICES = {"female": "hi-IN-SwaraNeural", "male": "hi-IN-MadhurNeural"}
+# The live edge-tts catalogue has exactly TWO Hindi neural voices: SwaraNeural (Female) and
+# MadhurNeural (Male). Verified 2026-11-13 with edge_tts.list_voices(). So the news channel
+# cannot have a second female edge voice: it retries Swara and, if that fails, the stage fails
+# loudly instead of silently shipping a male anchor.
+FEMALE_VOICES = ("hi-IN-SwaraNeural",)
 GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta"
 
 
@@ -53,14 +61,15 @@ class Segment:
 
 @dataclass
 class VoiceResult:
-    audio_path: str             # full voiceover
-    durations: List[float]      # one per beat, sums to total
+    audio_path: str  # full voiceover
+    durations: List[float]  # one per beat, sums to total
     provider: str
 
 
 # ---------------------------------------------------------------------------
 # helpers
 # ---------------------------------------------------------------------------
+
 
 def probe_duration(path: str) -> float:
     ffprobe = shutil.which("ffprobe")
@@ -76,13 +85,17 @@ def probe_duration(path: str) -> float:
             pass
         return 0.0
     try:
-        out = subprocess.run([ffprobe, "-v", "error", "-show_entries", "format=duration",
-                              "-of", "default=nw=1:nk=1", path], capture_output=True, text=True, timeout=30)
+        out = subprocess.run(
+            [ffprobe, "-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", path],
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
         if out.stdout.strip():
             return float(out.stdout.strip())
     except Exception:
         pass
-    try:      # ffprobe missing or broken (imageio-ffmpeg ships ffmpeg only)
+    try:  # ffprobe missing or broken (imageio-ffmpeg ships ffmpeg only)
         ff = shutil.which("ffmpeg") or "ffmpeg"
         out = subprocess.run([ff, "-i", str(path)], capture_output=True, text=True, timeout=30)
         m = re.search(r"Duration:\s*(\d+):(\d+):(\d+\.?\d*)", out.stderr or "")
@@ -111,8 +124,22 @@ def detect_silences(path: str, noise_db: int = -32, min_d: float = 0.12) -> List
     ffmpeg = shutil.which("ffmpeg")
     if not ffmpeg:
         return []
-    res = subprocess.run([ffmpeg, "-hide_banner", "-i", path, "-af", f"silencedetect=noise={noise_db}dB:d={min_d}",
-                          "-f", "null", "-"], capture_output=True, text=True, timeout=120)
+    res = subprocess.run(
+        [
+            ffmpeg,
+            "-hide_banner",
+            "-i",
+            path,
+            "-af",
+            f"silencedetect=noise={noise_db}dB:d={min_d}",
+            "-f",
+            "null",
+            "-",
+        ],
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
     starts = [float(x) for x in re.findall(r"silence_start: ([0-9.]+)", res.stderr)]
     ends = [float(x) for x in re.findall(r"silence_end: ([0-9.]+)", res.stderr)]
     return list(zip(starts, ends))
@@ -126,7 +153,7 @@ def split_by_pauses(texts: List[str], total: float, silences: List[Tuple[float, 
     bounds: List[float] = []
     acc = 0.0
     prev = 0.0
-    for i, w in enumerate(weights[:-1]):
+    for _i, w in enumerate(weights[:-1]):
         acc += w
         expected = total * acc / wsum
         avg = total / len(texts)
@@ -150,7 +177,9 @@ def _find_audio_b64(obj: Any) -> Optional[str]:
             if o.get("type") == "audio" and isinstance(o.get("data"), str):
                 found.append(o["data"])
             inline = o.get("inlineData") or o.get("inline_data")
-            if isinstance(inline, dict) and str(inline.get("mimeType", inline.get("mime_type", ""))).startswith("audio"):
+            if isinstance(inline, dict) and str(
+                inline.get("mimeType", inline.get("mime_type", ""))
+            ).startswith("audio"):
                 found.append(inline.get("data", ""))
             for v in o.values():
                 walk(v)
@@ -174,9 +203,16 @@ def _write_pcm_wav(pcm: bytes, path: str, rate: int = 24000) -> None:
 # Gemini TTS
 # ---------------------------------------------------------------------------
 
+
 class GeminiTTS:
-    def __init__(self, api_key: str, models: List[str], voice: str = "auto", fallback_voice: str = "Charon",
-                 timeout: int = 180):
+    def __init__(
+        self,
+        api_key: str,
+        models: List[str],
+        voice: str = "auto",
+        fallback_voice: str = "Charon",
+        timeout: int = 180,
+    ):
         self.api_key = api_key
         self.models = models
         self.voice = voice
@@ -194,9 +230,13 @@ class GeminiTTS:
         if not voice or voice == "auto":
             voice = self.fallback_voice
             try:
-                for params in ({"language_code": "hi-IN", "context": "News", "type": "prebuilt", "gender": "male"},
-                               {"language_code": "hi-IN", "type": "prebuilt"}):
-                    r = requests.get(f"{GEMINI_BASE}/voices", headers=self._headers(), params=params, timeout=20)
+                for params in (
+                    {"language_code": "hi-IN", "context": "News", "type": "prebuilt", "gender": "female"},
+                    {"language_code": "hi-IN", "type": "prebuilt"},
+                ):
+                    r = requests.get(
+                        f"{GEMINI_BASE}/voices", headers=self._headers(), params=params, timeout=20
+                    )
                     if r.status_code == 200:
                         voices = r.json().get("voices") or []
                         if voices:
@@ -211,13 +251,24 @@ class GeminiTTS:
     def _interactions(self, model: str, text: str, style: str, voice: str) -> bytes:
         body = {
             "model": model,
-            "input": [{"type": "user_input", "content": [{
-                "type": "text", "text": text,
-                "annotations": [{"type": "speech_metadata", "style": style}]}]}],
+            "input": [
+                {
+                    "type": "user_input",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": text,
+                            "annotations": [{"type": "speech_metadata", "style": style}],
+                        }
+                    ],
+                }
+            ],
             "response_format": {"type": "audio"},
             "generation_config": {"speech_config": [{"voice": voice}]},
         }
-        r = requests.post(f"{GEMINI_BASE}/interactions", headers=self._headers(), json=body, timeout=self.timeout)
+        r = requests.post(
+            f"{GEMINI_BASE}/interactions", headers=self._headers(), json=body, timeout=self.timeout
+        )
         if r.status_code != 200:
             raise TTSError(f"{model} HTTP {r.status_code}: {r.text[:200]}")
         data = _find_audio_b64(r.json())
@@ -227,12 +278,20 @@ class GeminiTTS:
 
     def _generate_content(self, model: str, text: str, style: str, voice: str) -> bytes:
         body = {
-            "contents": [{"parts": [{"text": f"Read this Hindi text aloud in the style of a {style}:\n{text}"}]}],
-            "generationConfig": {"responseModalities": ["AUDIO"],
-                                 "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voice}}}},
+            "contents": [
+                {"parts": [{"text": f"Read this Hindi text aloud in the style of a {style}:\n{text}"}]}
+            ],
+            "generationConfig": {
+                "responseModalities": ["AUDIO"],
+                "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voice}}},
+            },
         }
-        r = requests.post(f"{GEMINI_BASE}/models/{model}:generateContent", headers=self._headers(), json=body,
-                          timeout=self.timeout)
+        r = requests.post(
+            f"{GEMINI_BASE}/models/{model}:generateContent",
+            headers=self._headers(),
+            json=body,
+            timeout=self.timeout,
+        )
         if r.status_code != 200:
             raise TTSError(f"{model} HTTP {r.status_code}: {r.text[:200]}")
         data = _find_audio_b64(r.json())
@@ -270,10 +329,18 @@ class GeminiTTS:
 # Engine
 # ---------------------------------------------------------------------------
 
+
 class TTSEngine:
-    def __init__(self, voice: str = "hi-IN-MadhurNeural", rate: str = "+8%", pitch: str = "+0Hz",
-                 fallback_voice: str = "hi-IN-SwaraNeural", strict: bool = False,
-                 provider_order: Optional[List[str]] = None, gemini: Optional[GeminiTTS] = None):
+    def __init__(
+        self,
+        voice: str = "hi-IN-SwaraNeural",
+        rate: str = "+8%",
+        pitch: str = "+0Hz",
+        fallback_voice: str = "hi-IN-SwaraNeural",
+        strict: bool = False,
+        provider_order: Optional[List[str]] = None,
+        gemini: Optional[GeminiTTS] = None,
+    ):
         self.voice = voice
         self.rate = rate
         self.pitch = pitch
@@ -285,9 +352,11 @@ class TTSEngine:
     # -- edge-tts ----------------------------------------------------------
     async def _synth(self, text: str, out_file: Path, voice: str) -> List[WordTiming]:
         import edge_tts
+
         try:
-            communicate = edge_tts.Communicate(text=text, voice=voice, rate=self.rate, pitch=self.pitch,
-                                               boundary="WordBoundary")
+            communicate = edge_tts.Communicate(
+                text=text, voice=voice, rate=self.rate, pitch=self.pitch, boundary="WordBoundary"
+            )
         except TypeError:
             communicate = edge_tts.Communicate(text=text, voice=voice, rate=self.rate, pitch=self.pitch)
         words: List[WordTiming] = []
@@ -311,8 +380,12 @@ class TTSEngine:
             try:
                 words = await self._synth(clean, out_file, voice)
                 duration = probe_duration(str(out_file)) or (words[-1].end + 0.3 if words else 0.0)
-                return Segment(text=clean, audio_path=str(out_file), duration=duration,
-                               words=words or distribute_words(clean, duration))
+                return Segment(
+                    text=clean,
+                    audio_path=str(out_file),
+                    duration=duration,
+                    words=words or distribute_words(clean, duration),
+                )
             except Exception as exc:
                 last_exc = exc
                 logger.warning("edge-tts attempt %d (%s) failed: %s", attempt + 1, voice, exc)
@@ -322,12 +395,15 @@ class TTSEngine:
         duration = max(1.5, len(clean.split()) / 2.8)
         self._silence(str(out_file), duration)
         logger.warning("Using SILENT placeholder audio (dry-run only) for: %s", clean[:40])
-        return Segment(text=clean, audio_path=str(out_file), duration=duration,
-                       words=distribute_words(clean, duration))
+        return Segment(
+            text=clean, audio_path=str(out_file), duration=duration, words=distribute_words(clean, duration)
+        )
 
     async def synthesize_segments(self, texts: List[str], out_dir: str) -> List[Segment]:
-        return [await self.synthesize_segment(t, str(Path(out_dir) / f"voice_{i:02d}.mp3"))
-                for i, t in enumerate(texts)]
+        return [
+            await self.synthesize_segment(t, str(Path(out_dir) / f"voice_{i:02d}.mp3"))
+            for i, t in enumerate(texts)
+        ]
 
     # -- main API ------------------------------------------------------------
     async def voice_beats(self, texts: List[str], out_dir: str, style: str = "") -> VoiceResult:
@@ -357,11 +433,16 @@ class TTSEngine:
     def _normalise(src: str, dst: str) -> None:
         ffmpeg = shutil.which("ffmpeg") or "ffmpeg"
         # trim leading/trailing silence, keep natural pauses inside
-        af = ("silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.05,"
-              "areverse,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.1,areverse,"
-              "aresample=44100,aformat=channel_layouts=stereo")
-        res = subprocess.run([ffmpeg, "-y", "-i", src, "-af", af, "-c:a", "aac", "-b:a", "192k", dst],
-                             capture_output=True, timeout=120)
+        af = (
+            "silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.05,"
+            "areverse,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.1,areverse,"
+            "aresample=44100,aformat=channel_layouts=stereo"
+        )
+        res = subprocess.run(
+            [ffmpeg, "-y", "-i", src, "-af", af, "-c:a", "aac", "-b:a", "192k", dst],
+            capture_output=True,
+            timeout=120,
+        )
         if res.returncode != 0:
             raise TTSError(res.stderr.decode(errors="ignore")[-300:])
 
@@ -376,8 +457,24 @@ class TTSEngine:
         n = len(segments)
         filt = "".join(f"[{i}:a]aresample=44100,aformat=channel_layouts=stereo[a{i}];" for i in range(n))
         filt += "".join(f"[a{i}]" for i in range(n)) + f"concat=n={n}:v=0:a=1[out]"
-        res = subprocess.run([ffmpeg, "-y", *inputs, "-filter_complex", filt, "-map", "[out]", "-c:a", "aac",
-                              "-b:a", "192k", output_path], capture_output=True, timeout=180)
+        res = subprocess.run(
+            [
+                ffmpeg,
+                "-y",
+                *inputs,
+                "-filter_complex",
+                filt,
+                "-map",
+                "[out]",
+                "-c:a",
+                "aac",
+                "-b:a",
+                "192k",
+                output_path,
+            ],
+            capture_output=True,
+            timeout=180,
+        )
         if res.returncode != 0:
             raise TTSError(res.stderr.decode(errors="ignore")[-400:])
         return output_path
@@ -385,14 +482,37 @@ class TTSEngine:
     @staticmethod
     def _silence(output_path: str, duration: float) -> None:
         ffmpeg = shutil.which("ffmpeg") or "ffmpeg"
-        subprocess.run([ffmpeg, "-y", "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo", "-t", f"{duration:.2f}",
-                        "-acodec", "libmp3lame", output_path], capture_output=True, timeout=60)
+        subprocess.run(
+            [
+                ffmpeg,
+                "-y",
+                "-f",
+                "lavfi",
+                "-i",
+                "anullsrc=r=44100:cl=stereo",
+                "-t",
+                f"{duration:.2f}",
+                "-acodec",
+                "libmp3lame",
+                output_path,
+            ],
+            capture_output=True,
+            timeout=60,
+        )
 
     async def generate_audio(self, text: str, output_path: str) -> str:
         return (await self.synthesize_segment(text, output_path)).audio_path
 
     @staticmethod
     def dump_timings(texts: List[str], durations: List[float], provider: str, path: str) -> None:
-        Path(path).write_text(json.dumps({"provider": provider, "beats": [
-            {"text": t, "duration": d} for t, d in zip(texts, durations)]}, ensure_ascii=False, indent=1),
-            encoding="utf-8")
+        Path(path).write_text(
+            json.dumps(
+                {
+                    "provider": provider,
+                    "beats": [{"text": t, "duration": d} for t, d in zip(texts, durations)],
+                },
+                ensure_ascii=False,
+                indent=1,
+            ),
+            encoding="utf-8",
+        )

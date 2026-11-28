@@ -82,6 +82,7 @@ async def main_async() -> int:
 
     if args.llm_check:
         from core.llm_client import health_check
+
         results = await health_check(config.llm)
         if not results:
             print("No LLM provider keys configured.")
@@ -123,8 +124,10 @@ async def main_async() -> int:
     # 5. Execute Daily Pipeline
     video_type = args.video_type
     if video_type == "auto":
-        import pytz
         from datetime import datetime
+
+        import pytz
+
         hour = datetime.now(pytz.timezone(config.general.timezone)).hour
         video_type = "news" if hour < 11 else "knowledge"
         logger.info("Auto-selected video type: %s", video_type)

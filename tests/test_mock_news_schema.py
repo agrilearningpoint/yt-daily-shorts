@@ -12,11 +12,10 @@ import asyncio
 import pytest
 
 from agents.script_manager.agent import ScriptManagerAgent, bounds, parse_script
-from core.duration import WORDS_PER_SEC
 from core.configuration import load_config
+from core.duration import WORDS_PER_SEC
 from core.llm_client import MockLLMProvider
 from core.state_manager import StateManager
-
 
 NEWS_PROMPT = """
 Return ONLY valid JSON:
@@ -65,10 +64,11 @@ def test_mock_script_passes_news_validation(agent):
     assert hard == [], hard
     lo, hi = bounds(agent.config.video, "news", None)
     from core.duration import estimate_seconds
+
     est = estimate_seconds(agent._as_dict(script, "news"))
     assert lo <= est <= hi, f"{est:.0f}s outside {lo:.0f}-{hi:.0f}s"
     assert all(s.parts for s in script.scenes)
-    assert all(s.category for s in script.scenes)   # Hindi section name filled in
+    assert all(s.category for s in script.scenes)  # Hindi section name filled in
     # each story should read like a news line (9..22 words)
     assert all(9 <= len(s.narration.split()) <= 22 for s in script.scenes)
 

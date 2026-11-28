@@ -5,7 +5,9 @@ from __future__ import annotations
 from typing import Any
 
 from agents.base_agent import AgentResult, BaseAgent
-from core.duration import MIN_NEWS_STORIES as MIN_STORIES, WORDS_PER_SEC as _RATE, news_targets
+from core.duration import MIN_NEWS_STORIES as MIN_STORIES
+from core.duration import WORDS_PER_SEC as _RATE
+from core.duration import news_targets
 from prompts import render_prompt
 
 # Natural Hindi narration speed at the configured voice speed (core.duration is the source of truth)
@@ -34,24 +36,46 @@ class PromptEngineerAgent(BaseAgent):
         if video_type == "news":
             t = news_targets(self.config.video, items)
             if t["total"] < MIN_STORIES:
-                return AgentResult(success=False, errors=[
-                    f"only {t['total']} fresh (<24h, dated) stories available, need {MIN_STORIES}; not using old news"])
+                return AgentResult(
+                    success=False,
+                    errors=[
+                        f"only {t['total']} fresh (<24h, dated) stories available, need {MIN_STORIES}; not using old news"
+                    ],
+                )
             wps = WORDS_PER_SEC["news"]
             min_w, max_w = int(t["seconds"] * wps * 1.02), int(t["seconds"] * wps * 1.20)
             daily = research_data.get("daily") or {}
-            prompt = render_prompt("scripting/news_script.j2", {
-                "items": items, "count": t["total"], "seconds": t["seconds"],
-                "national": t["national"], "international": t["international"],
-                "min_words": min_w, "max_words": max_w,
-                "facts": daily.get("facts") or {}, "rashifal": daily.get("rashifal") or [],
-                "trading": daily.get("trading") or [], "has_today": bool(daily.get("facts"))})
-            return AgentResult(success=True, data={"prompt": prompt, "min_words": min_w, "max_words": max_w,
-                                                   "targets": t}, metadata={"video_type": video_type})
+            prompt = render_prompt(
+                "scripting/news_script.j2",
+                {
+                    "items": items,
+                    "count": t["total"],
+                    "seconds": t["seconds"],
+                    "national": t["national"],
+                    "international": t["international"],
+                    "min_words": min_w,
+                    "max_words": max_w,
+                    "facts": daily.get("facts") or {},
+                    "rashifal": daily.get("rashifal") or [],
+                    "trading": daily.get("trading") or [],
+                    "has_today": bool(daily.get("facts")),
+                },
+            )
+            return AgentResult(
+                success=True,
+                data={"prompt": prompt, "min_words": min_w, "max_words": max_w, "targets": t},
+                metadata={"video_type": video_type},
+            )
         else:
             if not items:
                 return AgentResult(success=False, errors=["No research topic available"])
-            prompt = render_prompt("scripting/knowledge_script.j2", {
-                "topic": items[0], "category": category, "min_words": min_w, "max_words": max_w})
+            prompt = render_prompt(
+                "scripting/knowledge_script.j2",
+                {"topic": items[0], "category": category, "min_words": min_w, "max_words": max_w},
+            )
 
-        return AgentResult(success=True, data={"prompt": prompt, "min_words": min_w, "max_words": max_w},
-                           metadata={"video_type": video_type})
+        return AgentResult(
+            success=True,
+            data={"prompt": prompt, "min_words": min_w, "max_words": max_w},
+            metadata={"video_type": video_type},
+        )

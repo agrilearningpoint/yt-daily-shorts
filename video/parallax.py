@@ -40,6 +40,7 @@ def _get_session():
         try:
             import onnxruntime as ort
             import requests
+
             MODEL_DIR.mkdir(parents=True, exist_ok=True)
             path = None
             for url in MODEL_URLS:
@@ -74,13 +75,14 @@ def depth_map(img):
     """Relative depth in 0..1 (1 = nearest), same HxW as img (BGR uint8)."""
     import cv2
     import numpy as np
+
     sess = _get_session()
     if sess is None:
         return None
     h, w = img.shape[:2]
     # model works on multiples of 14; keep the photo's shape, ~518 on the short side
     s = 518 / min(h, w)
-    ih, iw = max(14, int(round(h * s / 14)) * 14), max(14, int(round(w * s / 14)) * 14)
+    ih, iw = max(14, round(h * s / 14) * 14), max(14, round(w * s / 14) * 14)
     x = cv2.resize(img, (iw, ih), interpolation=cv2.INTER_AREA)[:, :, ::-1].astype(np.float32) / 255.0
     x = (x - np.array([0.485, 0.456, 0.406], np.float32)) / np.array([0.229, 0.224, 0.225], np.float32)
     x = x.transpose(2, 0, 1)[None]
@@ -111,8 +113,16 @@ def _ease(t):
     return t * t * (3 - 2 * t)
 
 
-def make_clip(image_path: str, out_path: str, seconds: float, width: int = 1080, height: int = 1920,
-              fps: int = 30, style: int = 0, strength: float = 1.0) -> Optional[str]:
+def make_clip(
+    image_path: str,
+    out_path: str,
+    seconds: float,
+    width: int = 1080,
+    height: int = 1920,
+    fps: int = 30,
+    style: int = 0,
+    strength: float = 1.0,
+) -> Optional[str]:
     """Render a W x H mp4 of the photo with depth parallax. image_path is the composed (oversized) bg."""
     try:
         import cv2
@@ -132,34 +142,61 @@ def make_clip(image_path: str, out_path: str, seconds: float, width: int = 1080,
     box = _photo_box(image_path, sw, sh)
     if box:
         x, y, w, h = box
-        sub = depth_map(img[y:y + h, x:x + w])
+        sub = depth_map(img[y : y + h, x : x + w])
         if sub is not None:
-            depth = np.zeros((sh, sw), np.float32)    # blurred fill stays flat, far away
-            depth[y:y + h, x:x + w] = 0.25 + 0.75 * sub
+            depth = np.zeros((sh, sw), np.float32)  # blurred fill stays flat, far away
+            depth[y : y + h, x : x + w] = 0.25 + 0.75 * sub
             depth = cv2.GaussianBlur(depth, (0, 0), 6)
     else:
         depth = depth_map(img)
     if depth is None:
         return None
-    frames = max(int(round(seconds * fps)), 2)
-    gx, gy = np.meshgrid(np.arange(width, dtype=np.float32) - width / 2,
-                         np.arange(height, dtype=np.float32) - height / 2)
+    frames = max(round(seconds * fps), 2)
+    gx, gy = np.meshgrid(
+        np.arange(width, dtype=np.float32) - width / 2, np.arange(height, dtype=np.float32) - height / 2
+    )
     cx, cy = sw / 2, sh / 2
     pad = min((sw - width) / 2, (sh - height) / 2)
-    amp = max(18.0, min(pad * 0.75, 70.0)) * strength      # near-object travel in px
+    amp = max(18.0, min(pad * 0.75, 70.0)) * strength  # near-object travel in px
     dirs = [(0, 0, 1), (1, 0, 0), (-1, 0, 0), (0, -1, 1), (1, -1, 0), (-1, 1, 1)]
     dx, dy, dolly = dirs[style % len(dirs)]
     proc = subprocess.Popen(
-        [ffmpeg, "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{width}x{height}",
-         "-r", str(fps), "-i", "-", "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18",
-         "-pix_fmt", "yuv420p", out_path], stdin=subprocess.PIPE, stderr=subprocess.PIPE)
+        [
+            ffmpeg,
+            "-y",
+            "-loglevel",
+            "error",
+            "-f",
+            "rawvideo",
+            "-pix_fmt",
+            "bgr24",
+            "-s",
+            f"{width}x{height}",
+            "-r",
+            str(fps),
+            "-i",
+            "-",
+            "-an",
+            "-c:v",
+            "libx264",
+            "-preset",
+            "veryfast",
+            "-crf",
+            "18",
+            "-pix_fmt",
+            "yuv420p",
+            out_path,
+        ],
+        stdin=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
     try:
         for i in range(frames):
             t = _ease(i / (frames - 1))
-            zoom = 1.0 + 0.045 * t                           # gentle overall push
+            zoom = 1.0 + 0.045 * t  # gentle overall push
             bx, by = cx + gx / zoom, cy + gy / zoom
             d = cv2.remap(depth, bx, by, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
-            k = d - 0.5                                       # near moves one way, far the other
+            k = d - 0.5  # near moves one way, far the other
             near_zoom = 1.0 + (0.07 * t * d if dolly else 0.0)
             ox = dx * amp * (t - 0.5) * k * 2
             oy = dy * amp * (t - 0.5) * k * 2

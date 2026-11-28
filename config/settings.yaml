@@ -108,8 +108,8 @@ tts:
   knowledge_style: "warm, curious Hindi storyteller, expressive, a brisk, fast pace
     — clearly quicker than normal but every word still clear"
   provider: "edge-tts"
-  voice: "hi-IN-MadhurNeural"
-  fallback_voice: "hi-IN-SwaraNeural"
+  voice: "hi-IN-SwaraNeural"          # female news anchor (channel identity)
+  fallback_voice: "hi-IN-SwaraNeural"   # only 2 Hindi edge voices exist; Madhur is male
   rate: "+20%"      # 1.2x anchor speed (owner, 2026-11-11)
   pitch: "+0Hz"
 

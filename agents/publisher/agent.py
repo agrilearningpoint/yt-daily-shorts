@@ -2,12 +2,11 @@
 
 from __future__ import annotations
 
+import os
 from typing import Any
 
 from agents.base_agent import AgentResult, BaseAgent
 from youtube.oauth import YouTubeOAuthManager
-import os
-
 from youtube.uploader import YouTubeUploader, publish_key
 
 
@@ -17,8 +16,9 @@ class PublisherAgent(BaseAgent):
     def __init__(self, config, state_manager):
         super().__init__(config, state_manager)
         self.oauth_manager = YouTubeOAuthManager(config.youtube.client_secret_json, config.youtube.token_json)
-        self.uploader = YouTubeUploader(self.oauth_manager, dry_run=config.general.dry_run,
-                                        strict=config.general.strict_mode)
+        self.uploader = YouTubeUploader(
+            self.oauth_manager, dry_run=config.general.dry_run, strict=config.general.strict_mode
+        )
 
     async def execute(self, **kwargs: Any) -> AgentResult:
         seo = kwargs.get("seo_data", {}) or {}
@@ -36,11 +36,15 @@ class PublisherAgent(BaseAgent):
                 force=os.getenv("YT_FORCE_UPLOAD", "").lower() in ("1", "true", "yes"),
                 captions_path=kwargs.get("captions_path"),
                 playlist_title="आज की बड़ी खबरें | BHARAT KI SOCH" if kwargs.get("video_type") == "news" else "",
-                comment=("आज की कौन-सी खबर आपको सबसे बड़ी लगी? कमेंट में बताइए 👇"
-                         if kwargs.get("video_type") == "news" else ""),
+                comment=(
+                    "आज की कौन-सी खबर आपको सबसे बड़ी लगी? कमेंट में बताइए 👇"
+                    if kwargs.get("video_type") == "news"
+                    else ""
+                ),
             )
         except Exception as exc:
             return AgentResult(success=False, errors=[str(exc)])
-        return AgentResult(success=bool(res and res.get("id")),
-                           data={"youtube_id": res.get("id", ""), "youtube_url": res.get("url", ""),
-                                 "upload_details": res})
+        return AgentResult(
+            success=bool(res and res.get("id")),
+            data={"youtube_id": res.get("id", ""), "youtube_url": res.get("url", ""), "upload_details": res},
+        )

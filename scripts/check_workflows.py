@@ -2,6 +2,7 @@
 
 import os
 import sys
+
 import requests
 from dotenv import load_dotenv
 
@@ -17,10 +18,7 @@ load_dotenv()
 TOKEN = os.getenv("GITHUB_TOKEN", "")
 REPO = os.getenv("GITHUB_REPOSITORY", "agrilearningpoint/yt-daily-shorts")
 
-HEADERS = {
-    "Accept": "application/vnd.github+json",
-    "User-Agent": "YTDailyShorts-WorkflowChecker/1.0"
-}
+HEADERS = {"Accept": "application/vnd.github+json", "User-Agent": "YTDailyShorts-WorkflowChecker/1.0"}
 if TOKEN:
     HEADERS["Authorization"] = f"Bearer {TOKEN}"
 

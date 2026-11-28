@@ -62,5 +62,28 @@ asyncio_default_fixture_loop_scope = "function"
 packages = { find = { exclude = ["tests*", "output*", "data*"] } }
 
 [tool.ruff]
-line-length = 100
+line-length = 110
 target-version = "py311"
+extend-exclude = ["output", "data", "assets"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "C4", "RUF"]
+# Deliberate, documented exceptions — not a blanket disable:
+ignore = [
+  "E501",   # long Hindi prompt strings are more readable unwrapped
+  "B008",   # no framework default-callable pattern here; any hit is benign
+  "RUF001", "RUF002", "RUF003",  # Devanagari punctuation inside strings is intentional
+  "UP006",  # typing.List/Dict kept for runtime annotations in dataclasses
+  "UP035",  # same: importing from typing is deliberate for py311 target
+  "UP045",  # Optional[X] reads clearer next to Dict/List in the same signature
+  "RUF005", # list + list is fine and clearer than [*a, *b] in the ffmpeg builders
+  "RUF100", # stale noqa markers are harmless
+  "E702",   # short "a = 1; b = 2" in table-like constants
+  "B905",   # zip() without strict= is intentional when lists are known equal length
+]
+
+[tool.ruff.lint.per-file-ignores]
+# The producer renders frames; it deliberately swallows per-filter ffmpeg errors so one bad
+# effect cannot kill a whole bulletin, and it logs every one of them.
+"agents/video_producer/agent.py" = ["BLE001"]
+"video/renderer.py" = ["BLE001"]

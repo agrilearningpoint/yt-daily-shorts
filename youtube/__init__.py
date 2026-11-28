@@ -1,14 +1,14 @@
 """YouTube publishing, OAuth authentication, SEO, and Analytics package."""
 
-from youtube.oauth import YouTubeOAuthManager
-from youtube.seo import YouTubeSEOFormatter, FormattedSEO
-from youtube.uploader import YouTubeUploader
 from youtube.analytics import YouTubeAnalyticsFetcher
+from youtube.oauth import YouTubeOAuthManager
+from youtube.seo import FormattedSEO, YouTubeSEOFormatter
+from youtube.uploader import YouTubeUploader
 
 __all__ = [
+    "FormattedSEO",
+    "YouTubeAnalyticsFetcher",
     "YouTubeOAuthManager",
     "YouTubeSEOFormatter",
-    "FormattedSEO",
     "YouTubeUploader",
-    "YouTubeAnalyticsFetcher",
 ]

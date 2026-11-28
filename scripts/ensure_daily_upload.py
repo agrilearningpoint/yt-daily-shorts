@@ -6,6 +6,8 @@ Run with shell credentials provider github-pat. Prints one status line:
   DISPATCHED          started a new live run
   FAILED_DISPATCH ... could not start a run
 """
+
+import contextlib
 import datetime as dt
 import json
 import re
@@ -28,10 +30,8 @@ def run_log(run_id):
     jobs = get(f"{API}/actions/runs/{run_id}/jobs")["jobs"]
     out = ""
     for j in jobs:
-        try:
+        with contextlib.suppress(Exception):
             out += get(f"{API}/actions/jobs/{j['id']}/logs", raw=True).decode("utf-8", "ignore")
-        except Exception:
-            pass
     return out
 
 
@@ -55,9 +55,12 @@ def main():
                 print("DONE (duplicate guard: today's video already on channel)")
                 return
     body = json.dumps({"ref": "main", "inputs": {"video_type": "news", "dry_run": "false"}}).encode()
-    req = urllib.request.Request(f"{API}/actions/workflows/daily_shorts.yml/dispatches", data=body, method="POST",
-                                 headers={"Accept": "application/vnd.github+json",
-                                          "Content-Type": "application/json"})
+    req = urllib.request.Request(
+        f"{API}/actions/workflows/daily_shorts.yml/dispatches",
+        data=body,
+        method="POST",
+        headers={"Accept": "application/vnd.github+json", "Content-Type": "application/json"},
+    )
     try:
         with urllib.request.urlopen(req, timeout=60) as r:
             print("DISPATCHED" if r.status == 204 else f"FAILED_DISPATCH {r.status}")

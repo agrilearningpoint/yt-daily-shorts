@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 from typing import Any, Dict, List
+
 from telegram.reports import TelegramReportBuilder
 
 logger = logging.getLogger("telegram.commands")

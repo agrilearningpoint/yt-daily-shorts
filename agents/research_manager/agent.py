@@ -8,7 +8,8 @@ from typing import Any, List, Optional
 import pytz
 
 from agents.base_agent import AgentResult, BaseAgent
-from research.daily_context import gather as gather_daily_context, split_market
+from research.daily_context import gather as gather_daily_context
+from research.daily_context import split_market
 from research.news_collector import NewsCollector
 from research.trend_discovery import TrendDiscovery, normalize_day
 
@@ -80,8 +81,15 @@ class ResearchManagerAgent(BaseAgent):
 
         return AgentResult(
             success=bool(data_items),
-            data={"items": data_items, "sources": [s for s in sources if s], "day_name": day_name,
-                  **({"daily": daily, "trading_count": len(daily.get("trading", []))}
-                     if video_type == "news" else {})},
+            data={
+                "items": data_items,
+                "sources": [s for s in sources if s],
+                "day_name": day_name,
+                **(
+                    {"daily": daily, "trading_count": len(daily.get("trading", []))}
+                    if video_type == "news"
+                    else {}
+                ),
+            },
             metadata={"video_type": video_type, "topic_category": topic_category},
         )

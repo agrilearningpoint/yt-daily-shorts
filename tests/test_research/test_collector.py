@@ -24,7 +24,7 @@ def test_news_collector_strict_raises(monkeypatch):
     monkeypatch.setattr(NewsCollector, "_fetch_all", lambda self: [])
     try:
         NewsCollector(allow_offline_fallback=False).collect_and_rank_news()
-        assert False, "should raise"
+        raise AssertionError("should raise")
     except RuntimeError:
         pass
 
