@@ -927,6 +927,46 @@
     "flash_color": "white"
    },
    "score": 5.0
+  },
+  {
+   "at": "2026-11-30T04:31+00:00",
+   "recipe": {
+    "palette": [
+     "#E50914",
+     "#0B0F1A",
+     "#FFD60A"
+    ],
+    "cut_fx": [
+     "flash"
+    ],
+    "motion": "kenburns_mix",
+    "grade": "broadcast_crisp",
+    "zoom": 1.1,
+    "vignette": false,
+    "ticker": true,
+    "flash_color": "white"
+   },
+   "score": 4.0
+  },
+  {
+   "at": "2026-11-30T04:42+00:00",
+   "recipe": {
+    "palette": [
+     "#E50914",
+     "#0B0F1A",
+     "#FFD60A"
+    ],
+    "cut_fx": [
+     "whip"
+    ],
+    "motion": "slow_push",
+    "grade": "broadcast_crisp",
+    "zoom": 1.14,
+    "vignette": true,
+    "ticker": true,
+    "flash_color": "white"
+   },
+   "score": 6.0
   }
  ],
  "option_scores": {
@@ -939,32 +979,32 @@
    "n": 4
   },
   "motion=\"kenburns_mix\"": {
-   "sum": 65.0,
-   "n": 12
+   "sum": 69.0,
+   "n": 13
   },
   "grade=\"neutral\"": {
    "sum": 51.0,
    "n": 9
   },
   "zoom=1.1": {
-   "sum": 72.0,
-   "n": 14
+   "sum": 76.0,
+   "n": 15
   },
   "vignette=true": {
-   "sum": 110.0,
-   "n": 22
+   "sum": 116.0,
+   "n": 23
   },
   "ticker=true": {
-   "sum": 207.0,
-   "n": 43
+   "sum": 217.0,
+   "n": 45
   },
   "flash_color=\"white\"": {
-   "sum": 189.0,
-   "n": 40
+   "sum": 199.0,
+   "n": 42
   },
   "palette=[\"#E50914\", \"#0B0F1A\", \"#FFD60A\"]": {
-   "sum": 168.0,
-   "n": 37
+   "sum": 178.0,
+   "n": 39
   },
   "cut_fx=[\"whip\", \"flash\", \"punch\"]": {
    "sum": 5.0,
@@ -979,12 +1019,12 @@
    "n": 5
   },
   "zoom=1.14": {
-   "sum": 78.0,
-   "n": 17
+   "sum": 84.0,
+   "n": 18
   },
   "vignette=false": {
-   "sum": 97.0,
-   "n": 21
+   "sum": 101.0,
+   "n": 22
   },
   "flash_color=\"#FFD60A\"": {
    "sum": 18.0,
@@ -1023,8 +1063,8 @@
    "n": 1
   },
   "motion=\"slow_push\"": {
-   "sum": 59.0,
-   "n": 12
+   "sum": 65.0,
+   "n": 13
   },
   "palette=[\"#FF7A00\", \"#101828\", \"#FFFFFF\"]": {
    "sum": 5.0,
@@ -1039,16 +1079,16 @@
    "n": 8
   },
   "cut_fx=[\"whip\"]": {
-   "sum": 44.0,
-   "n": 10
+   "sum": 50.0,
+   "n": 11
   },
   "cut_fx=[\"punch\"]": {
    "sum": 27.0,
    "n": 6
   },
   "cut_fx=[\"flash\"]": {
-   "sum": 47.0,
-   "n": 11
+   "sum": 51.0,
+   "n": 12
   },
   "grade=\"news_crisp\"": {
    "sum": 5.0,
@@ -1059,22 +1099,22 @@
    "n": 8
   },
   "grade=\"broadcast_crisp\"": {
-   "sum": 15.0,
-   "n": 3
+   "sum": 25.0,
+   "n": 5
   }
  },
  "notes": [
-  "Improve the opening hook: Tile 0 must feature a compelling, high-resolution image directly related to the top story, with a large, clear headline. Avoid dark screens or logos as the first visual.",
-  "Ensure visual variety and relevance: Every 2-3 seconds, introduce a new, high-quality, and directly relevant visual. Eliminate generic stock images, repeated frames, and video screenshots (with play buttons).",
-  "Eliminate dark screens and repetitive visuals: Replace all dark screens with relevant visuals and ensure no two adjacent tiles are identical. If a story requires multiple frames, use different angles, close-ups, or related B-roll footage.",
-  "Eliminate all visual repetition: Ensure every tile (every 2-3 seconds) presents a new, distinct visual. This is crucial for Shorts engagement.",
-  "Enhance motion graphics and transitions: Incorporate subtle animations for text, dynamic transitions between scenes, and potentially animated elements to make the news more engaging.",
-  "Refine outro and looping: Design a concise, single-frame outro for call-to-action, and ensure the final frame either smoothly transitions back to the start or provides a clear conclusion without lingering.",
   "Replace abstract calendar graphic on tile 1 with a dynamic news action shot.",
   "Avoid using generic call-to-action subscribe screens in multiple consecutive tiles like 27 and 28.",
   "Maintain high visual variety throughout the latter half of the video to prevent viewer drop-off.",
   "Fix tile 0 to start immediately with the main news hook and a striking image instead of plain text graphics.",
   "Eliminate generic title-card tiles (like date cards and subscribe screens) that waste valuable pacing windows.",
-  "Ensure high visual variety and avoid repetitive text-only background frames across adjacent tiles."
+  "Ensure high visual variety and avoid repetitive text-only background frames across adjacent tiles.",
+  "Ensure every 2-3 second segment features a distinct visual change; avoid identical or near-identical frames consecutively.",
+  "Replace generic or blurry visuals (e.g., foggy road, generic bank illustrations) with specific, high-quality, and engaging imagery relevant to the news.",
+  "Redesign the end screen to either loop seamlessly back to the opening news content or provide a dynamic call-to-action without static repetition.",
+  "Eliminate visual repetition: Ensure no two adjacent tiles use the same or very similar images. Use fresh visuals or dynamic motion graphics to keep the short engaging.",
+  "Replace generic/irrelevant visuals: Upgrade images like the incorrect date (Tile 2), blurry person (Tile 6), or generic stock photos with specific, high-quality, and directly relevant visuals.",
+  "Refine the ending loop: The final tile should be a dynamic call to action or a quick recap, not a static duplicate of the previous 'Like + Subscribe' screen, to create a smoother and more professional loop back to the start."
  ]
 }
