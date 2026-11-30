@@ -86,10 +86,11 @@ class VisualSourcer:
                     got.append(path)
         if len(got) < want * 0.5:
             for q in queries[:AI_CAP_PER_CHAPTER]:
-                if len(got) >= want:
+                if len(got) >= want or self._ai_used >= AI_CAP_PER_CHAPTER * 9:
                     break
                 p = self._ai_one(q, ch_dir)
-                if p:
+                if p and self._accept(p):
+                    self._ai_used += 1
                     got.append(p)
         got = [p for p in got if Path(p).exists()]
         # a chapter must never render with 2-3 pictures: repeat what we have
@@ -97,7 +98,10 @@ class VisualSourcer:
             raise RuntimeError(f"chapter {idx + 1}: no visuals found for {queries[:2]}")
         if len(got) < since_needed(want):
             logger.warning(
-                "ch%02d only %d visuals (wanted %d) — will hold each longer", idx + 1, len(got), want
+                "ch%02d only %d visuals (wanted %d) — will hold each longer",
+                idx + 1,
+                len(got),
+                want,
             )
         manifest.write_text(json.dumps(got, ensure_ascii=False, indent=2), encoding="utf-8")
         logger.info("ch%02d: %d visuals", idx + 1, len(got))
@@ -127,7 +131,7 @@ class VisualSourcer:
             logger.debug("commons '%s' failed: %s", query, exc)
             return []
         out = []
-        terms = set(_tokens(query))
+        terms = {t for t in _tokens(query)}
         for page in sorted(pages.values(), key=lambda p: p.get("index", 99)):
             if len(out) >= k:
                 break
@@ -150,7 +154,9 @@ class VisualSourcer:
                 ]
             )
             if terms and not (terms & set(_tokens(blob))):
-                logger.debug("rejected off-topic: %s (query '%s')", page.get("title", "")[:50], query)
+                logger.debug(
+                    "rejected off-topic: %s (query '%s')", page.get("title", "")[:50], query
+                )
                 continue
             url = info.get("thumburl") or info.get("url")
             if not url:
@@ -174,7 +180,12 @@ class VisualSourcer:
                     "https://api.pexels.com/v1/search",
                     timeout=self.timeout,
                     headers={"Authorization": self.pexels_key},
-                    params={"query": query, "per_page": k * 2, "orientation": "landscape", "size": "large"},
+                    params={
+                        "query": query,
+                        "per_page": k * 2,
+                        "orientation": "landscape",
+                        "size": "large",
+                    },
                 )
                 for ph in (r.json().get("photos") or [])[:k]:
                     src = ph.get("src", {}).get("large2x") or ph.get("src", {}).get("large")
@@ -225,8 +236,16 @@ class VisualSourcer:
             try:
                 r = requests.post(
                     "https://apihub.agnes-ai.com/v1/images/generations",
-                    headers={"Authorization": f"Bearer {self.agnes_key}", "Content-Type": "application/json"},
-                    json={"model": "agnes-image-2.5-flash", "prompt": prompt, "size": "1024x576", "n": 1},
+                    headers={
+                        "Authorization": f"Bearer {self.agnes_key}",
+                        "Content-Type": "application/json",
+                    },
+                    json={
+                        "model": "agnes-image-2.5-flash",
+                        "prompt": prompt,
+                        "size": "1024x576",
+                        "n": 1,
+                    },
                     timeout=180,
                 )
                 if r.status_code == 200:
@@ -243,7 +262,7 @@ class VisualSourcer:
             from video.image_generator import AIImageGenerator
 
             gen = AIImageGenerator(self.hf_token)
-            out = gen.generate(prompt, str(path))
+            out = gen.generate(prompt, str(path), width=1344, height=768)
             if out:
                 logger.info("ch ai: %s via %s", query[:40], "hf-space")
                 return out
@@ -282,20 +301,14 @@ class VisualSourcer:
         self._kept.add(path)
         try:
             from PIL import Image
-
             from video.media_collector import MediaCollector  # reuse the existing junk detector
 
             with Image.open(path) as im:
                 w, h = im.size
-            if w < MIN_W or h < MIN_H or w / h < 0.5:
+                blank = MediaCollector._looks_blank(im)
+            if w < MIN_W or h < MIN_H or w / h < 0.8 or blank:
                 Path(path).unlink(missing_ok=True)
-                return False
-            if (
-                MediaCollector._is_blank_or_logo(Image.open(path))
-                if hasattr(MediaCollector, "_is_blank_or_logo")
-                else False
-            ):
-                Path(path).unlink(missing_ok=True)
+                self._kept.discard(path)
                 return False
         except Exception:
             pass

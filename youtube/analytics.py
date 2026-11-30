@@ -24,7 +24,11 @@ class YouTubeAnalyticsFetcher:
             yt = build("youtube", "v3", credentials=creds, cache_discovery=False)
             out = {}
             for i in range(0, len(video_ids), 50):
-                resp = yt.videos().list(part="statistics", id=",".join(video_ids[i : i + 50])).execute()
+                resp = (
+                    yt.videos()
+                    .list(part="statistics", id=",".join(video_ids[i : i + 50]))
+                    .execute()
+                )
                 for it in resp.get("items", []):
                     st = it.get("statistics", {})
                     out[it["id"]] = {
@@ -40,7 +44,13 @@ class YouTubeAnalyticsFetcher:
 
     def get_video_stats(self, video_id: str) -> Dict[str, Any]:
         if video_id.startswith(("mock_", "dry_run_")):
-            return {"video_id": video_id, "views": 0, "likes": 0, "comments": 0, "status": "mock_data"}
+            return {
+                "video_id": video_id,
+                "views": 0,
+                "likes": 0,
+                "comments": 0,
+                "status": "mock_data",
+            }
         return self.get_many([video_id]).get(
             video_id, {"video_id": video_id, "views": 0, "likes": 0, "comments": 0}
         )

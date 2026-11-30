@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from pathlib import Path
 from typing import Any, Dict
-
 from jinja2 import Environment, FileSystemLoader
 
 _PROMPTS_DIR = Path(__file__).parent

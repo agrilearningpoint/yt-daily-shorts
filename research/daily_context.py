@@ -46,7 +46,15 @@ HINDI_MONTHS = [
     "नवंबर",
     "दिसंबर",
 ]
-HINDI_DAYS = {0: "सोमवार", 1: "मंगलवार", 2: "बुधवार", 3: "गुरुवार", 4: "शुक्रवार", 5: "शनिवार", 6: "रविवार"}
+HINDI_DAYS = {
+    0: "सोमवार",
+    1: "मंगलवार",
+    2: "बुधवार",
+    3: "गुरुवार",
+    4: "शुक्रवार",
+    5: "शनिवार",
+    6: "रविवार",
+}
 
 # Drik Panchang speaks English; the anchor speaks Hindi. Anything not in these maps is
 # transliterated by the LLM beat instead (the fallback only needs to sound right).
@@ -187,7 +195,18 @@ MARKET_TERMS = {
         "quarterly results",
         "नतीजे",
     ],
-    "low": ["कंपनी", "company", "शेयरधारक", "dividend", "डिविडेंड", "बॉन्ड", "bond", "एफआईआई", "fii", "dii"],
+    "low": [
+        "कंपनी",
+        "company",
+        "शेयरधारक",
+        "dividend",
+        "डिविडेंड",
+        "बॉन्ड",
+        "bond",
+        "एफआईआई",
+        "fii",
+        "dii",
+    ],
 }
 
 
@@ -240,7 +259,7 @@ def fetch_panchang(tz: str = "Asia/Kolkata", timeout: int = 15) -> DayFacts:
             facts.samvat = f"{m2.group(1)} {m2.group(2)}"
         # festival links carry the day's parv; keep only the ones named on this page body
         fest = []
-        for _href, name in re.findall(r'href="(/festivals/[^"]+)"[^>]*>\s*([^<]{3,60})<', h):
+        for href, name in re.findall(r'href="(/festivals/[^"]+)"[^>]*>\s*([^<]{3,60})<', h):
             name = html.unescape(name).strip(" .")
             name = hindi_name(name)
             if name and name.lower() not in (
@@ -276,11 +295,17 @@ def fetch_horoscope_news(timeout: int = 15, limit: int = 6) -> List[Dict[str, st
         parsed = feedparser.parse(r.content)
         for e in parsed.entries[:limit]:
             title = html.unescape(re.sub(r"<[^>]+>", " ", e.get("title", ""))).strip()
-            pub = (e.get("source") or {}).get("title", "") if isinstance(e.get("source"), dict) else ""
+            pub = (
+                (e.get("source") or {}).get("title", "")
+                if isinstance(e.get("source"), dict)
+                else ""
+            )
             if " - " in title:
                 title = title.rsplit(" - ", 1)[0]
             if title:
-                out.append({"title": title[:180], "source": pub or "Google News", "url": e.get("link", "")})
+                out.append(
+                    {"title": title[:180], "source": pub or "Google News", "url": e.get("link", "")}
+                )
     except Exception as exc:
         logger.warning("horoscope news failed: %s", exc)
     return out
@@ -291,7 +316,9 @@ def _stem(word: str) -> str:
     w = word.lower().strip()
     if re.fullmatch(r"[\u0900-\u097F]+", w or ""):
         return re.sub(
-            r"[\u093e\u093f\u0940\u0941\u0942\u0943\u0947\u0948\u094b\u094c\u0902\u0903\u0901]+$", "", w
+            r"[\u093e\u093f\u0940\u0941\u0942\u0943\u0947\u0948\u094b\u094c\u0902\u0903\u0901]+$",
+            "",
+            w,
         )
     return w[:-1] if len(w) > 3 and w.endswith("s") else w
 
@@ -304,13 +331,17 @@ def _stems(text: str) -> str:
 def market_score(title: str, summary: str = "") -> int:
     """0 = not a market story, 1..3 = impact tier (higher = runs earlier)."""
     text = f"{title} {summary}".lower()
-    stems = _stems(text)
+    stem_tokens = set(_stems_list := _stems(text).split())
     for tier, weight in (("high", 3), ("mid", 2), ("low", 1)):
         for term in MARKET_TERMS[tier]:
             t = term.lower()
-            if t in text:  # exact / multi-word / English
+            if re.fullmatch(r"[a-z0-9\s&.-]+", t):
+                if re.search(rf"(?<![a-z0-9]){re.escape(t)}(?![a-z0-9])", text):
+                    return weight
+            elif t in text:
                 return weight
-            if any(_stem(part) in stems.split() for part in t.split() if len(part) > 2):
+            parts = [part for part in t.split() if len(part) > 2]
+            if parts and all(_stem(part) in stem_tokens for part in parts):
                 return weight
     return 0
 
@@ -325,7 +356,9 @@ def split_market(items: List[Dict[str, Any]]) -> tuple[List[Dict[str, Any]], Lis
             trading.append(it)
         else:
             rest.append(it)
-    trading.sort(key=lambda i: (-int(i.get("market_score", 0)), -float(i.get("importance_score", 0))))
+    trading.sort(
+        key=lambda i: (-int(i.get("market_score", 0)), -float(i.get("importance_score", 0)))
+    )
     return trading, rest
 
 
@@ -371,7 +404,9 @@ async def build_intro(
         )
         or "- (no market story in the last 24h)"
     )
-    rash_lines = "\n".join(f"- {h['title']}" for h in rashifal[:6]) or "- (no rashifal headline today)"
+    rash_lines = (
+        "\n".join(f"- {h['title']}" for h in rashifal[:6]) or "- (no rashifal headline today)"
+    )
     panchang = " ".join(x for x in [facts.paksha, facts.tithi, facts.nakshatra, facts.samvat] if x)
     prompt = PROMPT.format(
         date_hi=facts.date_hi,
@@ -407,7 +442,11 @@ async def build_intro(
         "care_rashi": data.get("care_rashi") or "",
         "source": "llm",
     }
-    for key, label in (("date_line", "आज की तारीख"), ("rashifal", "आज का राशिफल"), ("trading", "बाज़ार")):
+    for key, label in (
+        ("date_line", "आज की तारीख"),
+        ("rashifal", "आज का राशिफल"),
+        ("trading", "बाज़ार"),
+    ):
         p = part(key)
         if p:
             p.setdefault("entity", "")

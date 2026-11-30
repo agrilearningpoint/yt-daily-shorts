@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 import os
-from datetime import UTC
+from datetime import timezone
 from typing import List
 
 import requests
@@ -18,7 +18,7 @@ logger = logging.getLogger("research.api")
 def _dt(s: str):
     try:
         d = date_parser.parse(s)
-        return d if d.tzinfo else d.replace(tzinfo=UTC)
+        return d if d.tzinfo else d.replace(tzinfo=timezone.utc)
     except Exception:
         return None  # unverified date -> rejected by the collector
 
@@ -70,7 +70,9 @@ def newsdata(key: str) -> List[RawArticle]:
         ({"category": "world", "language": "hi,en"}, "international"),
     ):
         try:
-            r = requests.get("https://newsdata.io/api/1/latest", timeout=15, params={"apikey": key, **params})
+            r = requests.get(
+                "https://newsdata.io/api/1/latest", timeout=15, params={"apikey": key, **params}
+            )
             for a in (r.json().get("results") or []) if r.ok else []:
                 if a.get("duplicate"):
                     continue
@@ -79,7 +81,7 @@ def newsdata(key: str) -> List[RawArticle]:
                         a.get("title", "") or "",
                         a.get("link", "") or "",
                         a.get("description", "") or "",
-                        _dt(a.get("pubDate", "") + " UTC"),
+                        _dt(a.get("pubDate", "")),
                         "NewsData",
                         (a.get("language") or "hi")[:2],
                         a.get("image_url", "") or "",

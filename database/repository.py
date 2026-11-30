@@ -6,12 +6,12 @@ Each repository provides CRUD operations for its table(s).
 from __future__ import annotations
 
 import sqlite3
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 
 def _now() -> str:
-    return datetime.now(UTC).isoformat()
+    return datetime.now(timezone.utc).isoformat()
 
 
 class _BaseRepository:
@@ -32,7 +32,8 @@ class VideoRepository(_BaseRepository):
     def insert(self, video_id: str, video_type: str, topic_category: str = "") -> None:
         conn = self._conn()
         conn.execute(
-            "INSERT INTO videos (id, video_type, topic_category, created_at) VALUES (?, ?, ?, ?)",
+            "INSERT INTO videos (id, video_type, topic_category, created_at) "
+            "VALUES (?, ?, ?, ?)",
             (video_id, video_type, topic_category, _now()),
         )
         conn.commit()
@@ -57,9 +58,11 @@ class VideoRepository(_BaseRepository):
         return [dict(r) for r in rows]
 
     def list_today(self) -> List[Dict[str, Any]]:
-        today = datetime.now(UTC).strftime("%Y-%m-%d")
+        today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
         conn = self._conn()
-        rows = conn.execute("SELECT * FROM videos WHERE created_at LIKE ?", (f"{today}%",)).fetchall()
+        rows = conn.execute(
+            "SELECT * FROM videos WHERE created_at LIKE ?", (f"{today}%",)
+        ).fetchall()
         conn.close()
         return [dict(r) for r in rows]
 
@@ -97,7 +100,8 @@ class AnalyticsRepository(_BaseRepository):
     def insert(self, video_id: str, views: int = 0, likes: int = 0, comments: int = 0) -> None:
         conn = self._conn()
         conn.execute(
-            "INSERT INTO analytics (video_id, views, likes, comments, collected_at) VALUES (?, ?, ?, ?, ?)",
+            "INSERT INTO analytics (video_id, views, likes, comments, collected_at) "
+            "VALUES (?, ?, ?, ?, ?)",
             (video_id, views, likes, comments, _now()),
         )
         conn.commit()

@@ -48,7 +48,14 @@ PRESET_THEMES: List[VisualTheme] = [
         video_types=("news",),
     ),
     VisualTheme(
-        "Midnight Desk", "#00B4D8", "#03045E", "#020617", "#FFE66D", "fade", "news", video_types=("news",)
+        "Midnight Desk",
+        "#00B4D8",
+        "#03045E",
+        "#020617",
+        "#FFE66D",
+        "fade",
+        "news",
+        video_types=("news",),
     ),
     VisualTheme(
         "Heritage Gold",

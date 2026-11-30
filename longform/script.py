@@ -174,7 +174,9 @@ class ScriptWriter:
         self.words_per_chapter = words_per_chapter
 
     # ------------------------------------------------------------------ outline
-    async def write_outline(self, topic: str, angle: str, minutes: int, chapters: int) -> Dict[str, Any]:
+    async def write_outline(
+        self, topic: str, angle: str, minutes: int, chapters: int
+    ) -> Dict[str, Any]:
         prompt = OUTLINE_PROMPT.format(topic=topic, angle=angle, minutes=minutes, n=chapters)
         data = await self.llm.generate_json(prompt, tier="quality")
         chs = data.get("chapters") or []
@@ -229,7 +231,8 @@ class ScriptWriter:
                 attempt + 1,
             )
             data = await self.llm.generate_json(
-                prompt + f"\n\nYour previous answer was only {len(text.split())} words out of {words}. "
+                prompt
+                + f"\n\nYour previous answer was only {len(text.split())} words out of {words}. "
                 "Rewrite the SAME chapter at the full length: add concrete, checkable detail "
                 "(dates, places, names, numbers, cause and effect). Never pad with filler and "
                 "never repeat a sentence.",
@@ -267,7 +270,9 @@ class ScriptWriter:
         )
         data = await self.llm.generate_json(prompt, tier="quality")
         out = _clean((data.get("narration") or "").strip())
-        logger.info("chapter %d lengthened: %d -> %d words", idx + 1, len(have.split()), len(out.split()))
+        logger.info(
+            "chapter %d lengthened: %d -> %d words", idx + 1, len(have.split()), len(out.split())
+        )
         return out or have
 
     # -------------------------------------------------------------------- build
@@ -290,7 +295,8 @@ class ScriptWriter:
             ch["narration"] = await self.write_chapter(outline["title"], ch, i, len(chs), nxt)
             # save after every chapter — a crash never loses finished work
             cache.write_text(
-                json.dumps({**outline, "chapters": chs}, ensure_ascii=False, indent=2), encoding="utf-8"
+                json.dumps({**outline, "chapters": chs}, ensure_ascii=False, indent=2),
+                encoding="utf-8",
             )
         data = {**outline, "chapters": chs}
         cache.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")

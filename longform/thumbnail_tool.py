@@ -39,7 +39,10 @@ def _hf_film(video_id: str) -> Optional[Path]:
             return None
         logger.info("downloading long/%s/film_1080p.mp4 from %s", video_id, repo)
         local = hf_hub_download(
-            repo_id=repo, repo_type="dataset", token=token, filename=f"long/{video_id}/film_1080p.mp4"
+            repo_id=repo,
+            repo_type="dataset",
+            token=token,
+            filename=f"long/{video_id}/film_1080p.mp4",
         )
         dest = Path("output") / "long" / video_id / "film_1080p.mp4"
         dest.parent.mkdir(parents=True, exist_ok=True)
@@ -140,26 +143,33 @@ def build(video_id: str, title: str, film: Optional[Path] = None) -> Optional[Pa
     if not film:
         logger.error("no film found for %s", video_id)
         return None
-    hero = pick_best(candidate_frames(film))
-    if not hero:
-        logger.error("no usable frame in %s", film)
-        return None
-    out = film.parent / "thumbnail.jpg"
-    R.compose_thumbnail(str(hero), title, out, channel="BHARAT KI SOCH")
-    logger.info("thumbnail rebuilt from %s -> %s", hero.name, out)
-    return out
+    import shutil
+
+    tmp = film.parent / "thumbs_tmp"
+    try:
+        hero = pick_best(candidate_frames(film, tmp=tmp))
+        if not hero:
+            logger.error("no usable frame in %s", film)
+            return None
+        out = film.parent / "thumbnail.jpg"
+        R.compose_thumbnail(str(hero), title, out, channel="BHARAT KI SOCH")
+        logger.info("thumbnail rebuilt from %s -> %s", hero.name, out)
+        return out
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
 
 
 def set_on_youtube(video_id: str, thumb: Path) -> bool:
+    from core.configuration import load_config
     from googleapiclient.discovery import build
     from googleapiclient.http import MediaFileUpload
-
-    from core.configuration import load_config
     from youtube.oauth import YouTubeOAuthManager
 
     cfg = load_config()
     yt = cfg.youtube
-    oauth = YouTubeOAuthManager(getattr(yt, "client_secret_json", ""), getattr(yt, "token_json", ""))
+    oauth = YouTubeOAuthManager(
+        getattr(yt, "client_secret_json", ""), getattr(yt, "token_json", "")
+    )
     creds = oauth.get_credentials()
     if not creds:
         logger.error("no YouTube credentials: %s", oauth.last_error)
@@ -177,7 +187,9 @@ def main() -> int:
     ap.add_argument("--yt-video-id", default="", help="published YouTube id to update")
     ap.add_argument("--set", action="store_true", help="push the new thumbnail to YouTube")
     a = ap.parse_args()
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(name)s | %(message)s")
+    logging.basicConfig(
+        level=logging.INFO, format="%(asctime)s | %(levelname)s | %(name)s | %(message)s"
+    )
     thumb = build(a.video_id, a.title)
     if not thumb:
         return 1

@@ -69,7 +69,10 @@ ERROR_CLASSES: Dict[str, Dict[str, Any]] = {
         "match": ("TTS", "edge-tts", "no audio"),
         "fix": "edge-tts hiccup; retried automatically, fallback voice is hi-IN-SwaraNeural",
     },
-    "unknown": {"match": (), "fix": "read the traceback — a new failure class deserves a new rule here"},
+    "unknown": {
+        "match": (),
+        "fix": "read the traceback — a new failure class deserves a new rule here",
+    },
 }
 
 

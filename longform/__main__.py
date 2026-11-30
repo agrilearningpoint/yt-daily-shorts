@@ -26,10 +26,14 @@ def parse() -> argparse.Namespace:
         help="re-fetch visuals and re-render chapters (keeps the script)",
     )
     p.add_argument(
-        "--fresh", action="store_true", help="discard script and chapter checkpoints, rebuild everything"
+        "--fresh",
+        action="store_true",
+        help="discard script and chapter checkpoints, rebuild everything",
     )
     p.add_argument(
-        "--force-upload", action="store_true", help="upload even if an identical film was already published"
+        "--force-upload",
+        action="store_true",
+        help="upload even if an identical film was already published",
     )
     return p.parse_args()
 

@@ -20,6 +20,8 @@ TRADING NEWS of the day, already sorted highest impact first (index/RBI/policy �
 {% endfor %}{% if not trading %}- (no market story in the last 24h: skip the trading beat, do not invent numbers)
 {% endif %}
 The bulletin MUST open in this exact order, before the national/international sections:
+  For the today/rashifal/trading scenes set "source": "card" — the screen draws a clean Hindi
+  date/panchang card, so never describe a stock photo (an old calendar photo is worse than a card).
   1. "today" scene — the date, the weekday and today's festival/special day in ONE warm sentence
      (12–20 words). If a festival/vrat is listed above, name it and say in one clause why it matters.
   2. "rashifal" scene — 15–30 words: name the 2–3 rashis that look best today and one that needs care,
@@ -36,51 +38,50 @@ with section "today" so they are kept in that exact order. Then write the normal
 (the one the hook talks about), never one of the three opening scenes.
 === END OPENING BLOCK ===
 
-{% endif %}TASK: build ONE bulletin with exactly TWO sections:
+{% endif %}TASK: build ONE high-density SUPERFAST NEWS BULLETIN with exactly TWO sections:
+  You MUST include {{ count }} distinct stories total (never combine or drop below {{ count }}).
   Prefer stories confirmed by other outlets ("+N outlets"); use single-source stories only if from an official/major source.
   Use ONLY facts written in the candidate line: never add numbers, names or dates from memory.
-  1. "national": {{ national }} DIFFERENT Indian stories (national politics, government, states, economy,
+  1. "national": {{ national }} DIFFERENT Indian stories (politics, government, states, economy,
      markets, sports, science/space, defence, weather, education, railways, courts…), biggest first.
   2. "international": {{ international }} DIFFERENT world stories (world leaders, wars/diplomacy, global economy,
      disasters, tech giants, world sports), biggest first.
 Pick the stories that most outlets are running today (trending). No two stories about the same event.
 Skip gore, crime/murder/rape, family disputes, gossip, astrology, rumours, health tips and opinion pieces.
 
-STORY RULES (very important):
+STORY RULES (very important for rapid-fire news in 50-59 seconds):
 - NEVER say a topic label like "खेल में", "स्वास्थ्य:", "राजनीति में", "रक्षा मोर्चे पर". Just say the news.
-- Each story = 13–17 Hindi words in TWO short sentences so the viewer understands it fully:
-  part 1 = WHAT happened (who, where, what); part 2 = the RESULT / why it matters / what happens next.
-  Good: "RBI ने रेपो रेट 5.5% पर बरकरार रखा। यानी आपकी होम लोन EMI अभी नहीं बदलेगी।"
-  Good: "पीएम मोदी ने बिहार में 12 हज़ार करोड़ की परियोजनाएं शुरू कीं। इनसे सड़क और बिजली सुधरेगी।"
-  Bad (meaningless): "शेयर बाज़ार में हलचल।"  Bad (label): "खेल में, भारत जीता।"
-- Split each story into exactly 2 "parts" (sometimes 3) so the picture changes with the words.
-  Each part = 5–9 spoken words, and its picture must show EXACTLY what THAT part says.
+- Each story = 9–14 Hindi words forming ONE complete grammatical sentence ending with a full Hindi verb (किया। / हुआ। / दी। / रखा।). NEVER leave incomplete fragments or trailing postpositions!
+  State WHO/WHAT happened and the key outcome clearly in brisk TV headline style.
+  Good: "RBI ने रेपो रेट 5.5% पर बरकरार रखने का बड़ा फैसला किया।"
+  Good: "पीएम मोदी ने 12 हज़ार करोड़ की सड़क परियोजनाओं का उद्घाटन किया।"
+  Good: "तिरुपति मंदिर में एक दंपति ने 121 किलो सोना दान किया।"
+  Good: "इसरो ने नया संचार उपग्रह सफलतापूर्वक अंतरिक्ष में लॉन्च किया।"
+- Each story has 1 or 2 rapid visual beats ("parts") covering its complete sentence cleanly (do NOT split a single noun phrase across broken pauses).
+  When using 2 parts, Part 1 ("entity"/"search") MUST show a DIFFERENT visual angle/subject than Part 0 so no image ever repeats back-to-back!
+  Example: Part 0 entity="Tirumala Venkateswara Temple", visual="Tirupati Venkateswara temple complex"; Part 1 entity="", visual="golden jewelry and gold coins offering closeup", search="gold coins temple offering".
   THE PICTURE TEST (this is the channel's #1 quality rule — a photo of the wrong thing is worse than no photo):
-  read your "say" line, then name the ONE object/person/place in it. "visual" must describe that same thing.
-  If the line says "मंदिर" the picture is a temple — never a church, a generic city or a smiling stock model.
+  read your "say" line, then name the ONE concrete visible object/person/place in it. "visual" and "entity" must match THAT line.
   * Each part has:
       "say":    the spoken words (Devanagari; ISRO, RBI, IPL, GDP in English letters OK; numbers as spoken)
-      "visual": one English sentence naming the ONE main subject of THIS "say" line and its action/setting
-                (e.g. "gold jewellery and coins on a shop counter, price ticker behind"), Indian setting for Indian news
-      "entity": exact English Wikipedia title ONLY for a real specific person/organisation/place/vehicle
-                ("Narendra Modi", "Reserve Bank of India", "Donald Trump", "Vande Bharat Express"), else ""
-      "search": 2–4 English stock-photo words taken FROM the "say" line's main noun
-                ("gold coins jewellery" for a gold-price line, "indian railway station crowd" for a rail line)
+      "visual": one crisp English sentence naming the concrete visual scene for THIS part (never vague abstractions)
+      "entity": exact English Wikipedia title ONLY for a real specific person/organisation/place/landmark
+                ("Tirumala Venkateswara Temple", "Narendra Modi", "Reserve Bank of India", "Donald Trump", "ISRO"), else ""
+      "search": 2–4 distinct English stock-photo words taken FROM this part's visual scene (unique per part & per story)
+                ("tirupati temple darshan", "gold coins temple ritual", "stock market trading red graph")
       "source": "entity" | "stock" | "ai"
-  Never reuse the same "search" for two different stories; never leave "visual" or "search" empty.
-- "on_screen_text": 2–4 Hindi words headline chip for the story.
+  Never reuse the same "search" or "entity" for two consecutive parts or stories; never leave "visual" or "search" empty.
+- "on_screen_text": 2–5 crisp Hindi words for the headline strap.
 - "src": the candidate number [n].
 
 ALSO WRITE:
-- "hook": 6–10 Hindi words that stop the scroll in 2 seconds: the single BIGGEST story of the day as a punchy
-  claim or question naming its main person/place (e.g. "ट्रंप के एक फैसले से हिल गया शेयर बाजार!").
-  No greeting, no "नमस्कार", no channel name, no generic "आज की खबरें". Only facts from the candidates.
-- The FIRST national story must be the story the hook talks about.
+- "hook": 6–10 Hindi words that stop the scroll in 2 seconds: MUST be a complete Hindi sentence about National Story #1 (e.g. "तिरुपति मंदिर में एक दंपति ने 121 किलो सोना क्यों दान किया?").
+  No greeting, no "नमस्कार", no channel name, no generic "आज की खबरें", NO English words unless proper noun acronym (GDP/ISRO/RBI). Only verified facts from National Story #1.
+- The FIRST national story must be the exact story the hook talks about, so its image matches 0.0s audio!
 - "title": Hindi YouTube title under 70 characters naming the 2–3 biggest stories.
 
 TOTAL spoken words (hook + opening block + all parts) must be {{ min_words }}–{{ max_words }}
-(about {{ seconds }} seconds). The opening block (today + rashifal + trading) is ~55–75 words of that;
-keep the national/international stories shorter if needed. Never drop the opening block to fit.
+(about {{ seconds }} seconds). Keep stories crisp and punchy so all {{ count }} stories fit comfortably under 59.5 seconds!
 
 Return ONE JSON object:
 {"title": "...", "hook": "...",

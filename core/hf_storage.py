@@ -22,7 +22,7 @@ from __future__ import annotations
 import json
 import logging
 import os
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Iterable, Optional
 
@@ -121,24 +121,28 @@ class HFArtifactStore:
         """
         if not self.enabled:
             return {}
-        day = day or datetime.now(UTC).strftime("%Y-%m-%d")
+        day = day or datetime.now(timezone.utc).strftime("%Y-%m-%d")
         prefix = f"videos/{day}/{video_id}"
         urls: Dict[str, str] = {}
         for name, path in files.items():
             if not path:
                 continue
             url = self.upload_file(
-                path, f"{prefix}/{Path(name).name}", commit_message=f"video {video_id}: {Path(name).name}"
+                path,
+                f"{prefix}/{Path(name).name}",
+                commit_message=f"video {video_id}: {Path(name).name}",
             )
             if url:
                 urls[Path(name).name] = url
         if meta is not None:
-            manifest_path = Path(files.get("__manifest_dir__", "") or ".") / f"manifest_{video_id}.json"
+            manifest_path = (
+                Path(files.get("__manifest_dir__", "") or ".") / f"manifest_{video_id}.json"
+            )
             try:
                 payload = {
                     "video_id": video_id,
                     "day": day,
-                    "uploaded_at": datetime.now(UTC).isoformat(),
+                    "uploaded_at": datetime.now(timezone.utc).isoformat(),
                     "files": urls,
                     **meta,
                 }

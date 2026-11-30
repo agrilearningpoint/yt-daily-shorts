@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import json
 import threading
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List
 
@@ -34,7 +34,7 @@ class HistoryStore:
 
     @staticmethod
     def _now() -> str:
-        return datetime.now(UTC).isoformat()
+        return datetime.now(timezone.utc).isoformat()
 
     # Topics ---------------------------------------------------------------
     def used_topics(self) -> List[str]:
@@ -49,7 +49,7 @@ class HistoryStore:
 
     # News -----------------------------------------------------------------
     def recent_news(self, days: int = 4) -> List[Dict[str, str]]:
-        cutoff = datetime.now(UTC) - timedelta(days=days)
+        cutoff = datetime.now(timezone.utc) - timedelta(days=days)
         out = []
         for n in self.data.get("news", []):
             try:
@@ -63,7 +63,11 @@ class HistoryStore:
         with self._lock:
             for it in items:
                 self.data.setdefault("news", []).append(
-                    {"url": it.get("source_url", ""), "title": it.get("title", ""), "at": self._now()}
+                    {
+                        "url": it.get("source_url", ""),
+                        "title": it.get("title", ""),
+                        "at": self._now(),
+                    }
                 )
             self.data["news"] = self.data["news"][-400:]
             self._save()
