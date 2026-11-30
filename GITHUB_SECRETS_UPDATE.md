@@ -1,69 +1,117 @@
-# GitHub Secrets — क्या बदलना है
+# GitHub Secrets — क्या बदला (✅ हो गया)
 
-**छोटा जवाब: सिर्फ़ एक।** `YOUTUBE_TOKEN_JSON`
+**जवाब: सिर्फ़ एक — `YOUTUBE_TOKEN_JSON`। अब हो चुका।**
 
 ---
 
-## क्यों सिर्फ़ एक
+## क्यों सिर्फ़ एक बदलना था
 
-`client_secret.json` (OAuth client की चाबी) और `token.json` (उस चाबी से बना पास) — दो अलग चीज़ें हैं।
+`client_secret.json` (OAuth client की **चाबी**) और `token.json` (उस चाबी से बना **पास**) — दो अलग चीज़ें हैं।
 
 - नया token मिलने पर **चाबी नहीं बदलती** — वही `403539844063-si4bbhf539fi1…` client
-- सिर्फ़ **पास** नया बना है (नया refresh_token)
+- सिर्फ़ **पास** नया बना (नया `refresh_token`)
 
 जाँचा गया: `token.json` का client_id और client_secret, `client_secret.json` से **बिल्कुल मेल खाते हैं**।
-इसलिए `YOUTUBE_CLIENT_SECRET_JSON` को छूने की ज़रूरत नहीं।
+
+---
+
+## क्या हुआ
+
+| # | काम | नतीजा |
+|---|---|---|
+| 1 | PAT जाँचा (`github_pat_11B7I…`) | ✓ खाता `agrilearningpoint` |
+| 2 | असली repo ढूँढा | `agrilearningpoint/yt-daily-shorts` (पुराना नाम गलत था) |
+| 3 | `YOUTUBE_TOKEN_JSON` चढ़ाया | ✓ HTTP 204, `updated_at 2026-11-30T15:28:22Z` |
+| 4 | बाक़ी 21 secrets | ✓ अछूते रहे |
+| 5 | लोकल repo origin से मिलाया | `1221ead` → `fd72de5` (39 commits पीछे था) |
+| 6 | token-सुरक्षा और token-death diagnosis | commit `a70df25` push |
 
 ---
 
 ## पूरी सूची
 
-| # | Secret | बदलना है? |
+| # | Secret | बदला? |
 |---|---|---|
 | 1 | **`YOUTUBE_TOKEN_JSON`** | ✅ **हाँ — यही एक** |
 | 2 | `YOUTUBE_CLIENT_SECRET_JSON` | ❌ नहीं (OAuth client वही है) |
-| 3 | `OPENROUTER_API_KEY` / `_KEYS_EXTRA` | ❌ नहीं |
-| 4 | `GEMINI_API_KEY` / `_KEYS_EXTRA` | ❌ नहीं |
-| 5 | `GROQ_API_KEY` / `_KEYS_EXTRA` | ❌ नहीं |
-| 6 | `MISTRAL_API_KEY`, `NVIDIA_API_KEY`, `OLLAMA_API_KEY` | ❌ नहीं |
-| 7 | `PEXELS_API_KEY`, `PIXABAY_API_KEY`, `UNSPLASH_ACCESS_KEY`, `AGNES_API_KEY` | ❌ नहीं |
-| 8 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | ❌ नहीं |
-| 9 | `HF_TOKEN`, `CF_API_TOKEN`, `CF_ACCOUNT_ID` | ❌ नहीं |
-| 10 | `NEWSDATA_API_KEY`, `GNEWS_API_KEY` | ❌ नहीं |
-
-**कुल 22 secrets अछूते रहेंगे।**
+| 3–21 | `OPENROUTER`, `GEMINI`, `GROQ`, `MISTRAL`, `NVIDIA`, `OLLAMA`, `PEXELS`, `PIXABAY`, `UNSPLASH`, `AGNES`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `HF_TOKEN`, `CF_API_TOKEN`, `CF_ACCOUNT_ID`, `NEWSDATA`, `GNEWS` | ❌ नहीं |
 
 ---
 
-## कहाँ डालना है
+## सबूत — यह काम करता है
 
-`github.com/Rajaagri/YouTube-Automation-Windows` → **Settings** → **Secrets and variables** → **Actions** → `YOUTUBE_TOKEN_JSON` → **Update**
+### 1. GitHub Actions से (असली जाँच)
 
-Value = `token.json` का पूरा content, **एक ही लाइन में** (929 अक्षर)।
+`YouTube token health` **#23** → **success**
 
----
-
-## इससे कौन से workflows चलेंगे
-
-टोकन इस्तेमाल करने वाले **6 workflows**:
-
-1. `daily_shorts.yml` — Daily YouTube Shorts
-2. `health.yml` — Channel Health & Weekly Repo
-3. `youtube_check.yml` — YouTube token health
-4. `long_video.yml` — Long-form Documentary
-5. `long_thumbnail.yml` — Re-cut a film's thumbnail
-6. `youtube_auth.yml` — one-time authorization
-
-सभी पुराने (7-दिन वाले) टोकन से चल रहे थे — वह 7 दिसंबर को मर जाता। अब वे नए वाले से चलेंगे जिसकी कोई तारीख़ नहीं।
-
----
-
-## दोबारा टोकन बनाना पड़े तो
-
-स्क्रिप्ट खुद secret अपडेट कर सकती है — बस `GH_TOKEN` environment variable में PAT डाल दें, फिर:
-
-```bash
-python scripts/oauth_relay.py
+```
+CHANNEL: BHARAT KI SOCH UCBPnvtKby9YzQqD5C0Fqz8g public
+✅ token healthy — publish, captions, playlists, comments all authorized
 ```
 
-रुकने की वजह पहले यही थी — PAT मरा हुआ था (`ghp_pbTNLZF…` → 401)। नया fine-grained PAT (repo Secrets: **Read and write**) बनाकर भेज दें, मैं एक कमांड में सब सेट कर दूँगा।
+इससे पहले, **#22** (सुबह 03:45 UTC, मरा token) → **failure**
+```
+❌ REFRESH FAILED: {"error": "invalid_grant", "error_description": "Token has been expired or revoked."}
+```
+
+**वही workflow. वही secret का नाम. सिर्फ़ value बदली — अब पास।**
+
+### 2. Google API से सीधे (write chain)
+
+```
+1. playlist बनाई       : HTTP 200 ✓
+2. वीडियो जोड़ा        : HTTP 200 ✓
+3. playlist मिटाई      : HTTP 204 ✓
+```
+
+### 3. पूरा pipeline (dry-run)
+
+`dry-run news #85` → **success**, 13 मिनट में:
+
+```
+independent Video QA : approved=True, score=100.0, errors=[], warnings=[]
+vision audit         : 12 judged, 0 rejected
+render QA            : black_s=0, silence_s=0
+agent wiring         : 20/20 stages ran
+Publish gate         : APPROVED (13 checks, 0 warnings)
+```
+
+### 4. CI tests
+
+`Automated Tests & Linting #103` (commit `a70df25`) → **success**
+
+---
+
+## पुराने failures — वजह एक ही थी
+
+| Run | कब | वजह (लॉग से) |
+|---|---|---|
+| YouTube token health #22 | 03:45 UTC | `invalid_grant` |
+| Channel Health #26 | 12:08 UTC | `OAuth refresh failed: invalid_grant: Token has been expired or revoked` |
+| live news #84 | 04:13 UTC | `No valid YouTube credentials: ... invalid_grant` |
+
+तीनों एक ही मरे टोकन से। नया डालते ही खत्म।
+
+---
+
+## commit `a70df25` में क्या है
+
+1. **`_explain_dead_token()`** — अब मरा token कहेगा:
+   ```
+   OAuth refresh failed — the refresh token is DEAD, not a network problem.
+   Cause: ... consent screen was in "Testing", so Google expires it after 7 days ...
+   Fix: ... Audience -> PUBLISH APP ... then mint one new token ...
+   ```
+   पहले सिर्फ़ "OAuth refresh failed" आता था — नेटवर्क गड़बड़ी जैसा लगता था। इसीलिए आज 2 मिनट की पूरी वीडियो बनने के बाद पता चला कि upload नहीं हो सकता।
+
+2. **`scripts/check_youtube_auth.py`** — `refresh_token_expires_in` जाँचने वाला प्रमाण-पत्र
+
+3. **`.gitignore`** — `token.json.*` अब घेरा हुआ; `token.json.dead-backup` जैसी फ़ाइलें कभी stage नहीं होंगी *(यह असली खतरा था — पहले वे खुली थीं)*
+
+4. **`TOKEN_FIX_GUIDE.md`, `UPLOAD_REPORT.md`, `scripts/make_and_upload.py`**
+
+---
+
+## ध्यान रखने की बात
+
+आपने PAT चैट में भेजा था। यह अब `/home/user/.secrets/github_token` में सुरक्षित है और repo में कहीं नहीं है। फिर भी — काम हो जाने के बाद **GitHub → Settings → Developer settings → Personal access tokens** से इसे रद्द कर दें और नया बना लें। यह अच्छी आदत है, मजबूरी नहीं।
