@@ -387,8 +387,11 @@ class VideoRenderer:
             ]
             if tracks:
                 return str(random.choice(tracks))
-        sfx_bed = ROOT / "assets" / "sfx" / "news_bed_loop.wav"
-        return str(sfx_bed) if sfx_bed.exists() else None
+        # No music is better than fake music. This used to fall back to a synthesised sine-tone
+        # drone (assets/sfx/news_bed_loop.wav: 99.8% of its energy sat in six frequencies), which
+        # is exactly what listeners describe as "AI-generated" and unnatural. Until a real
+        # royalty-free track is dropped into assets/music/, the video is voice-only.
+        return None
 
     def render(
         self,

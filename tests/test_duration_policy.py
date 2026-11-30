@@ -1,10 +1,10 @@
 """Unit and integration tests for YouTube Shorts centralized duration policy.
 
-Enforces:
-- SHORTS_HARD_LIMIT = 59.9s
-- SHORTS_SAFE_MAX = 59.5s
+Enforces (policy updated 2026-11-30, when YouTube has allowed 3-minute Shorts since Oct 2024):
+- SHORTS_HARD_LIMIT = 179.5s
+- SHORTS_SAFE_MAX = 178.5s
 - SHORTS_MIN_DURATION = 15.0s
-- NEWS_TARGET_DURATION = 56.0s
+- NEWS_TARGET_DURATION = 120.0s (owner wants a full 2-minute bulletin)
 """
 
 import pytest
@@ -24,10 +24,12 @@ from video.qa_inspector import VideoQAInspector
 
 
 def test_duration_constants():
-    assert SHORTS_HARD_LIMIT == 59.9
-    assert SHORTS_SAFE_MAX == 59.5
+    assert SHORTS_HARD_LIMIT == 179.5
+    assert SHORTS_SAFE_MAX == 178.5
     assert SHORTS_MIN_DURATION == 15.0
-    assert NEWS_TARGET_DURATION == 56.0
+    assert NEWS_TARGET_DURATION == 120.0
+    # the whole point of the change: a 2-minute bulletin must be a valid Short
+    assert SHORTS_HARD_LIMIT < 180.0  # YouTube's ceiling is exactly 3:00
 
 
 @pytest.mark.parametrize(
@@ -41,11 +43,15 @@ def test_duration_constants():
         (58.0, True),
         (59.5, True),
         (59.9, True),
-        (60.0, False),
-        (65.0, False),
-        (130.0, False),
-        (150.0, False),
-        (179.0, False),
+        (60.0, True),  # a 60-second vertical clip has been a Short since Oct 2024
+        (65.0, True),
+        (120.0, True),  # the owner's 2-minute bulletin
+        (130.0, True),
+        (150.0, True),
+        (178.5, True),
+        (179.0, True),  # still under the 179.5 ceiling
+        (179.5, True),
+        (180.0, False),  # exactly 3:00 is the hard wall
     ],
 )
 def test_is_duration_valid(duration, expected):
@@ -99,8 +105,9 @@ async def test_publisher_rejects_out_of_bounds_duration(tmp_path, monkeypatch):
     dummy_video = tmp_path / "test_out_of_bounds.mp4"
     dummy_video.write_bytes(b"dummy video content")
 
-    # Mock probe_duration to 62.0s
-    monkeypatch.setattr("agents.publisher.agent.probe_duration", lambda p: 62.0)
+    # Mock probe_duration to 190.0s — past the 3-minute Shorts ceiling (62.0 s is a valid Short
+    # since YouTube raised the limit in Oct 2024)
+    monkeypatch.setattr("agents.publisher.agent.probe_duration", lambda p: 190.0)
 
     result = await agent.execute(video_path=str(dummy_video))
     assert not result.success

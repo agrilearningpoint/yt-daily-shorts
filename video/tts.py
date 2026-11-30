@@ -40,7 +40,7 @@ HINDI_VOICES = {
 # (Kore), so config prefers Gemini on failure instead of dropping to MadhurNeural.
 EDGE_FEMALE_FALLBACK: str | None = None
 
-# The channel's voice identity. The owner's requirement is a female anchor at 1.2x; a fallback
+# The channel's voice identity. The anchor is female and speaks at a natural pace; a fallback
 # that swaps the gender is worse than no fallback at all.
 FEMALE_VOICES = {HINDI_VOICES["female"]}
 MALE_VOICES = {HINDI_VOICES["male"]}

@@ -44,7 +44,7 @@ THRESHOLDS: dict[str, float] = {
     "max_black_seconds": 1.5,  # longest acceptable black stretch
     "max_silence_seconds": 2.5,  # longest acceptable silence
     "min_duration": 15.0,  # Shorts must be >= 15 s
-    "max_duration": 179.0,  # Shorts must be <= 180 s (one second of safety)
+    "max_duration": 178.5,  # Shorts allow 3 min since Oct 2024; keep a margin under 180 s
     "min_editor_score": 6.0,  # editorial quality score out of 10
 }
 

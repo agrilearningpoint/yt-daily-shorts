@@ -113,15 +113,15 @@ def test_voice_speed_matches_the_configured_tts_rate():
     from core.configuration import TTSConfig
     from core.duration import VOICE_SPEED
 
-    assert VOICE_SPEED == 1.2
-    assert 2.70 <= WORDS_PER_SEC["news"] <= 2.85  # 2.3 * 1.2 = 2.76
-    assert 2.80 <= WORDS_PER_SEC["knowledge"] <= 2.95  # 2.4 * 1.2 = 2.88
+    assert VOICE_SPEED == 1.08  # owner 2026-11-30: 1.2x was too fast to follow
+    assert 2.45 <= WORDS_PER_SEC["news"] <= 2.55  # 2.3 * 1.08 = 2.48
+    assert 2.55 <= WORDS_PER_SEC["knowledge"] <= 2.65  # 2.4 * 1.08 = 2.59
     rate_pct = int(str(TTSConfig().rate).strip("%+"))
     assert abs(rate_pct / 100 + 1 - VOICE_SPEED) < 0.05
 
 
 def test_news_duration_budget_counts_the_configured_voice():
-    """2.76 words/s at 1.2x: the same rate the TTS actually speaks at."""
+    """2.48 words/s at +8%: the same rate the TTS actually speaks at."""
     from core.duration import estimate_seconds
 
     script = {
@@ -131,7 +131,7 @@ def test_news_duration_budget_counts_the_configured_voice():
         "scenes": [{"narration": " ".join(["शब्द"] * 260)}, {"narration": " ".join(["शब्द"] * 30)}],
     }
     est = estimate_seconds(script)
-    assert 102 <= est <= 108  # 290 / 2.76
+    assert 115 <= est <= 119  # 290 / 2.484
 
 
 def test_visual_quality_is_reported_for_every_render():

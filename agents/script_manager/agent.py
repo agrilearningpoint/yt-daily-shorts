@@ -462,14 +462,18 @@ class ScriptManagerAgent(BaseAgent):
             t = self._targets()
             nat = [s for s in script.scenes if s.section not in ("international", "today")]
             intl = [s for s in script.scenes if s.section == "international"]
+            # The message used to quote the TARGET (10) while the check used the MINIMUM (8), so a
+            # perfectly valid script was rejected with a number it could never satisfy.
             if len(nat) < t["min_national"]:
-                problems.append(f"only {len(nat)} national stories, need {t['national']}")
+                problems.append(f"only {len(nat)} national stories, need {t['min_national']}")
             if len(intl) < t["min_international"]:
                 problems.append(
-                    f"only {len(intl)} international stories, need {t['international']}"
+                    f"only {len(intl)} international stories, need {t['min_international']}"
                 )
-            short_lines = [s.scene_number for s in script.scenes if len(s.narration.split()) < 9]
-            long_lines = [s.scene_number for s in script.scenes if len(s.narration.split()) > 22]
+            # A 2-minute bulletin at a natural pace carries longer, clearer sentences than the old
+            # 9-14-word rapid-fire format. These bounds sit just outside the writer's brief (16-24).
+            short_lines = [s.scene_number for s in script.scenes if len(s.narration.split()) < 12]
+            long_lines = [s.scene_number for s in script.scenes if len(s.narration.split()) > 30]
             if len(short_lines) > 3:
                 problems.append(
                     f"stories {short_lines[:6]} are meaningless fragments: each must be a complete "

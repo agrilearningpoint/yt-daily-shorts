@@ -366,6 +366,9 @@ class MockLLMProvider(BaseLLMProvider):
 
             n_nat = _count(r"(\d+)\s+DIFFERENT Indian stories", 6)
             n_int = _count(r"(\d+)\s+DIFFERENT world stories", 2)
+            # Enough topics to fill whatever the prompt asks for: the mock used to cap at six, so
+            # a prompt asking for ten national stories could never be satisfied by the mock that
+            # imitates it — an endless source of false "only 6 national stories" failures.
             topics = [
                 "डिजिटल इंडिया",
                 "इसरो मिशन",
@@ -373,6 +376,14 @@ class MockLLMProvider(BaseLLMProvider):
                 "रेलवे विस्तार",
                 "निर्यात वृद्धि",
                 "शिक्षा नीति",
+                "स्वास्थ्य सेवा",
+                "रक्षा सौदा",
+                "बिजली सुधार",
+                "खेल प्रदर्शन",
+                "शहरी विकास",
+                "जल परियोजना",
+                "कौशल विकास",
+                "पर्यटन प्रोत्साहन",
             ]
 
             def story(i: int, _section: str) -> Dict[str, Any]:

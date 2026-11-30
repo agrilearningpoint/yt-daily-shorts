@@ -105,8 +105,10 @@ class TTSConfig:
     fallback_voice: str = "hi-IN-MadhurNeural"
     news_voice: str = "hi-IN-SwaraNeural"
     knowledge_voice: str = "hi-IN-MadhurNeural"
-    rate: str = "+20%"  # channel owner voice speed 1.2x — keep in sync with core.duration.VOICE_SPEED
-    pitch: str = "+1Hz"
+    # Owner's correction 2026-11-30: 1.2x was too fast to follow. Keep in sync with
+    # core.duration.VOICE_SPEED.
+    rate: str = "+8%"
+    pitch: str = "+0Hz"
     provider_order: List[str] = field(default_factory=lambda: ["gemini", "edge"])
     gemini_models: List[str] = field(
         default_factory=lambda: [
@@ -126,13 +128,13 @@ class VideoConfig:
     width: int = 1080
     height: int = 1920
     fps: int = 30
-    target_duration: int = 56
+    target_duration: int = 120
     min_duration: int = 15
-    max_duration: float = 59.5
-    news_max_duration: float = 59.5
-    news_target_duration: float = 56.0
-    news_national_count: int = 6
-    news_international_count: int = 2
+    max_duration: float = 178.5
+    news_max_duration: float = 178.5
+    news_target_duration: float = 120.0
+    news_national_count: int = 10
+    news_international_count: int = 4
     output_format: str = "mp4"
     quality: str = "high"
     background_music: bool = True

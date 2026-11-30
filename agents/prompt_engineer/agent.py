@@ -5,7 +5,12 @@ from __future__ import annotations
 from typing import Any
 
 from agents.base_agent import AgentResult, BaseAgent
-from core.duration import MIN_NEWS_STORIES as MIN_STORIES, WORDS_PER_SEC as _RATE, news_targets
+from core.duration import (
+    MIN_NEWS_STORIES as MIN_STORIES,
+    NEWS_TARGET_DURATION,
+    WORDS_PER_SEC as _RATE,
+    news_targets,
+)
 from prompts import render_prompt
 
 # Natural Hindi narration speed at the configured voice speed (core.duration is the source of truth)
@@ -17,12 +22,16 @@ class PromptEngineerAgent(BaseAgent):
 
     def word_bounds(self, video_type: str = "knowledge") -> tuple:
         v = self.config.video
+        wps = WORDS_PER_SEC["news" if video_type == "news" else "knowledge"]
+        # The ceiling comes from config (Shorts allow 3 minutes since Oct 2024). Hard-coding 56/58
+        # here silently capped every bulletin at under a minute no matter what the config said.
         if video_type == "news":
-            secs = min(float(getattr(v, "news_target_duration", 56.0)), 56.0)
-            wps = WORDS_PER_SEC["news"]
-            return int(secs * wps * 0.85), int(min(secs * wps * 1.02, 58.0 * wps))
-        wps = WORDS_PER_SEC["knowledge"]
-        return int(v.target_duration * 0.85 * wps), int(min(float(v.max_duration), 58.0) * wps)
+            secs = float(getattr(v, "news_target_duration", NEWS_TARGET_DURATION))
+            ceiling = float(getattr(v, "news_max_duration", secs))
+        else:
+            secs = float(v.target_duration)
+            ceiling = float(v.max_duration)
+        return int(secs * wps * 0.85), int(min(secs * wps * 1.02, ceiling * wps))
 
     async def execute(self, **kwargs: Any) -> AgentResult:
         video_type = kwargs.get("video_type", "news")
@@ -42,7 +51,10 @@ class PromptEngineerAgent(BaseAgent):
                 )
             wps = WORDS_PER_SEC["news"]
             min_w = int(t["seconds"] * wps * 0.85)
-            max_w = int(min(t["seconds"] * wps * 1.02, 58.0 * wps))
+            # Was hard-coded to 58 s, so the writer could never fill a longer bulletin and the
+            # script silently lost stories. Follow the configured ceiling instead.
+            ceiling = float(getattr(self.config.video, "news_max_duration", t["seconds"]))
+            max_w = int(min(t["seconds"] * wps * 1.02, ceiling * wps))
             daily = research_data.get("daily") or {}
             prompt = render_prompt(
                 "scripting/news_script.j2",

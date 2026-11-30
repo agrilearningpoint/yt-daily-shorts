@@ -42,13 +42,13 @@ video:
   width: 1080
   height: 1920
   fps: 30
-  target_duration: 56
+  target_duration: 120
   min_duration: 15
-  max_duration: 59.5
-  news_max_duration: 59.5
-  news_target_duration: 56
-  news_national_count: 6
-  news_international_count: 2
+  max_duration: 178.5
+  news_max_duration: 178.5
+  news_target_duration: 120
+  news_national_count: 10
+  news_international_count: 4
   output_format: "mp4"
   background_music: true
   music_volume: 0.14
@@ -85,8 +85,10 @@ tts:
   fallback_voice: "hi-IN-MadhurNeural"
   news_voice: "hi-IN-SwaraNeural"
   knowledge_voice: "hi-IN-SwaraNeural"  # female anchor everywhere; see video/tts.py FEMALE_VOICES
-  rate: "+20%"   # channel owner voice speed 1.2x (2026-11)
-  pitch: "+1Hz"
+  # Owner's correction 2026-11-30: +20% was too fast to follow. A news anchor should be
+  # unhurried and clear; +8% keeps the bulletin brisk without swallowing syllables.
+  rate: "+8%"
+  pitch: "+0Hz"   # +1Hz was an artificial lift; Swara is already a natural female voice
 
 profiles:
   daily_news_bulletin:
@@ -94,37 +96,37 @@ profiles:
     width: 1080
     height: 1920
     fps: 30
-    target_duration: 56
+    target_duration: 120
     min_duration: 15
-    max_duration: 59.5
+    max_duration: 178.5
     voice: "hi-IN-SwaraNeural"
   news_short:
     aspect_ratio: "9:16"
     width: 1080
     height: 1920
     fps: 30
-    target_duration: 56
+    target_duration: 120
     min_duration: 15
-    max_duration: 59.5
+    max_duration: 178.5
     voice: "hi-IN-SwaraNeural"
   repurposed_news_short:
     aspect_ratio: "9:16"
     width: 1080
     height: 1920
     fps: 30
-    target_duration: 50
+    target_duration: 120
     min_duration: 15
-    max_duration: 59.5
+    max_duration: 178.5
     voice: "hi-IN-SwaraNeural"
   knowledge_short:
     aspect_ratio: "9:16"
     width: 1080
     height: 1920
     fps: 30
-    target_duration: 52
+    target_duration: 120
     min_duration: 15
-    max_duration: 59.5
-    voice: "hi-IN-MadhurNeural"
+    max_duration: 178.5
+    voice: "hi-IN-SwaraNeural"  # was MadhurNeural: knowledge videos had a male anchor
 
 
 seo:

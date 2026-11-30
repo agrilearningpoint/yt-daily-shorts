@@ -299,10 +299,13 @@ def test_overlay_and_captions_vertical_safe_zone_no_overlap(tmp_path):
 
 def test_bundled_news_bgm_sfx_and_grade_resolution(tmp_path):
     renderer = VideoRenderer()
+    # Music is OPTIONAL and deliberately empty in the repo: the old fallback was a synthesised
+    # sine-tone drone that listeners called unnatural. Either a real track is installed in
+    # assets/music/ or the video is voice-only — never a fake bed.
     music_path = renderer._pick_music()
-    assert music_path is not None
-    assert Path(music_path).exists()
-    assert Path(music_path).stat().st_size > 100_000
+    if music_path is not None:
+        assert Path(music_path).exists()
+        assert Path(music_path).stat().st_size > 100_000
 
     sfx_map = ensure_sfx()
     for key in ("whoosh", "pop", "hit", "click"):

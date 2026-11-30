@@ -298,7 +298,7 @@ class VideoQAInspector:
         )
         return report
 
-    def auto_repair_video(self, file_path: str, max_duration: float = 59.5) -> Optional[str]:
+    def auto_repair_video(self, file_path: str, max_duration: float = 178.5) -> Optional[str]:
         """Automatically repair duration overflow or container timestamps via ffmpeg copy/re-encode."""
         if not self._ffmpeg:
             return None
