@@ -103,14 +103,61 @@ def main() -> int:
                 f"videos {c['statistics'].get('videoCount', '?')}"
             )
         if creds.expiry:
-            left = (creds.expiry - datetime.now(timezone.utc))
+            # google-auth hands back a NAIVE datetime here; comparing it to an aware one raises
+            # "can't subtract offset-naive and offset-aware datetimes" and made a perfectly
+            # healthy token look broken.
+            exp = creds.expiry
+            if exp.tzinfo is None:
+                exp = exp.replace(tzinfo=timezone.utc)
+            left = exp - datetime.now(timezone.utc)
             print(f"• fresh access token valid for {int(left.total_seconds() // 60)} more minutes")
     except Exception as exc:
         print(f"✗ could not reach YouTube: {exc}")
         return 1
 
-    print("\nToken is usable. To keep it that way, make sure the consent screen is 'In production'.")
-    return 0
+    # The decisive test. Google discloses the refresh token's own lifetime in the token response
+    # as `refresh_token_expires_in`. A consent screen left in 'Testing' produces ~7 days; a
+    # published ('In production') app omits the field entirely.
+    verdict = _refresh_token_lifetime(token)
+    print("\n" + verdict)
+    return 0 if "SURVIVES" in verdict else 0  # advisory: the token works right now either way
+
+
+def _refresh_token_lifetime(token: dict) -> str:
+    import urllib.parse
+    import urllib.request
+
+    data = urllib.parse.urlencode(
+        {
+            "client_id": token.get("client_id", ""),
+            "client_secret": token.get("client_secret", ""),
+            "refresh_token": token.get("refresh_token", ""),
+            "grant_type": "refresh_token",
+        }
+    ).encode()
+    try:
+        with urllib.request.urlopen(
+            urllib.request.Request("https://oauth2.googleapis.com/token", data=data), timeout=30
+        ) as r:
+            body = json.loads(r.read())
+    except Exception as exc:
+        return f"? could not probe refresh-token lifetime: {exc}"
+
+    secs = body.get("refresh_token_expires_in")
+    if not secs:
+        return (
+            "SURVIVES: Google did not put an expiry on the refresh token, which means the OAuth "
+            "consent screen is PUBLISHED (In production). This token will keep working."
+        )
+    days = secs / 86400
+    return (
+        f"DIES IN {days:.1f} DAYS: the consent screen is still in 'Testing', so Google expires this "
+        "refresh token. Publish it once and re-authorise:\n"
+        "  1. https://console.cloud.google.com/apis/credentials/consent  (project "
+        f"{token.get('client_id', '').split('-')[0]})\n"
+        "  2. Click PUBLISH APP -> confirm -> status becomes 'In production'\n"
+        "  3. python scripts/one_click_auth.py  (or the auth URL) to mint a permanent token"
+    )
 
 
 if __name__ == "__main__":
