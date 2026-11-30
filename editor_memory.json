@@ -967,6 +967,26 @@
     "flash_color": "white"
    },
    "score": 6.0
+  },
+  {
+   "at": "2026-11-30T15:55+00:00",
+   "recipe": {
+    "palette": [
+     "#E50914",
+     "#0B0F1A",
+     "#FFD60A"
+    ],
+    "cut_fx": [
+     "flash"
+    ],
+    "motion": "kenburns_in",
+    "grade": "broadcast_crisp",
+    "zoom": 1.18,
+    "vignette": false,
+    "ticker": true,
+    "flash_color": "white"
+   },
+   "score": 4.0
   }
  ],
  "option_scores": {
@@ -995,16 +1015,16 @@
    "n": 23
   },
   "ticker=true": {
-   "sum": 217.0,
-   "n": 45
+   "sum": 221.0,
+   "n": 46
   },
   "flash_color=\"white\"": {
-   "sum": 199.0,
-   "n": 42
+   "sum": 203.0,
+   "n": 43
   },
   "palette=[\"#E50914\", \"#0B0F1A\", \"#FFD60A\"]": {
-   "sum": 178.0,
-   "n": 39
+   "sum": 182.0,
+   "n": 40
   },
   "cut_fx=[\"whip\", \"flash\", \"punch\"]": {
    "sum": 5.0,
@@ -1023,8 +1043,8 @@
    "n": 18
   },
   "vignette=false": {
-   "sum": 101.0,
-   "n": 22
+   "sum": 105.0,
+   "n": 23
   },
   "flash_color=\"#FFD60A\"": {
    "sum": 18.0,
@@ -1035,16 +1055,16 @@
    "n": 1
   },
   "zoom=1.18": {
-   "sum": 57.0,
-   "n": 12
+   "sum": 61.0,
+   "n": 13
   },
   "cut_fx=[\"flash\", \"punch\", \"glitch\"]": {
    "sum": 7.0,
    "n": 1
   },
   "motion=\"kenburns_in\"": {
-   "sum": 33.0,
-   "n": 8
+   "sum": 37.0,
+   "n": 9
   },
   "grade=\"cool_studio\"": {
    "sum": 48.0,
@@ -1087,8 +1107,8 @@
    "n": 6
   },
   "cut_fx=[\"flash\"]": {
-   "sum": 51.0,
-   "n": 12
+   "sum": 55.0,
+   "n": 13
   },
   "grade=\"news_crisp\"": {
    "sum": 5.0,
@@ -1099,14 +1119,11 @@
    "n": 8
   },
   "grade=\"broadcast_crisp\"": {
-   "sum": 25.0,
-   "n": 5
+   "sum": 29.0,
+   "n": 6
   }
  },
  "notes": [
-  "Replace abstract calendar graphic on tile 1 with a dynamic news action shot.",
-  "Avoid using generic call-to-action subscribe screens in multiple consecutive tiles like 27 and 28.",
-  "Maintain high visual variety throughout the latter half of the video to prevent viewer drop-off.",
   "Fix tile 0 to start immediately with the main news hook and a striking image instead of plain text graphics.",
   "Eliminate generic title-card tiles (like date cards and subscribe screens) that waste valuable pacing windows.",
   "Ensure high visual variety and avoid repetitive text-only background frames across adjacent tiles.",
@@ -1115,6 +1132,9 @@
   "Redesign the end screen to either loop seamlessly back to the opening news content or provide a dynamic call-to-action without static repetition.",
   "Eliminate visual repetition: Ensure no two adjacent tiles use the same or very similar images. Use fresh visuals or dynamic motion graphics to keep the short engaging.",
   "Replace generic/irrelevant visuals: Upgrade images like the incorrect date (Tile 2), blurry person (Tile 6), or generic stock photos with specific, high-quality, and directly relevant visuals.",
-  "Refine the ending loop: The final tile should be a dynamic call to action or a quick recap, not a static duplicate of the previous 'Like + Subscribe' screen, to create a smoother and more professional loop back to the start."
+  "Refine the ending loop: The final tile should be a dynamic call to action or a quick recap, not a static duplicate of the previous 'Like + Subscribe' screen, to create a smoother and more professional loop back to the start.",
+  "Replace the blurry or text-heavy intro/outro frames with high-impact, story-relevant visuals.",
+  "Avoid repetitive stock footage or map repetitions across consecutive tiles to maintain viewer engagement.",
+  "Ensure caption bars never obstruct faces or key graphic elements in the lower third."
  ]
 }
