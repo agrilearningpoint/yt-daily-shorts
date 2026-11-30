@@ -77,14 +77,14 @@ tts:
   provider_order: ["edge", "gemini"]
   gemini_models: ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts", "gemini-2.5-flash-preview-tts"]
   gemini_voice: "auto"
-  gemini_fallback_voice: "Charon"
+  gemini_fallback_voice: "Kore"  # female; Charon was male and broke the anchor identity
   news_style: "clear, confident Hindi TV news anchor, natural conversational pace, short breath pause after each story"
   knowledge_style: "warm, curious Hindi storyteller, natural conversational pace, expressive and unhurried"
   provider: "edge-tts"
   voice: "hi-IN-SwaraNeural"
   fallback_voice: "hi-IN-MadhurNeural"
   news_voice: "hi-IN-SwaraNeural"
-  knowledge_voice: "hi-IN-MadhurNeural"
+  knowledge_voice: "hi-IN-SwaraNeural"  # female anchor everywhere; see video/tts.py FEMALE_VOICES
   rate: "+20%"   # channel owner voice speed 1.2x (2026-11)
   pitch: "+1Hz"
 

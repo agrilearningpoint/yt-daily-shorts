@@ -31,10 +31,36 @@ logger = logging.getLogger("video.tts")
 HINDI_VOICES = {
     "female": "hi-IN-SwaraNeural",
     "male": "hi-IN-MadhurNeural",
-    # edge-tts ships exactly two Hindi voices (verified live, 2026-11-28): SwaraNeural (F)
-    # and MadhurNeural (M). KavyaNeural is not in the catalogue, so the old value could
-    # only ever fall back to a voice that does not exist.
-    "female_fallback": "hi-IN-MadhurNeural",
+    # edge-tts ships exactly TWO Hindi voices (verified live 2026-11-28, re-verified 2026-11-30):
+    # SwaraNeural (F) and MadhurNeural (M). There is NO second female Hindi voice to fall back
+    # to, so the honest answer for a female fallback is "none in this catalogue" — which is what
+    # EDGE_FEMALE_FALLBACK documents, rather than quietly switching the anchor to a man.
+}
+# edge-tts: no female Hindi fallback exists. Gemini TTS is where a female fallback is possible
+# (Kore), so config prefers Gemini on failure instead of dropping to MadhurNeural.
+EDGE_FEMALE_FALLBACK: str | None = None
+
+# The channel's voice identity. The owner's requirement is a female anchor at 1.2x; a fallback
+# that swaps the gender is worse than no fallback at all.
+FEMALE_VOICES = {HINDI_VOICES["female"]}
+MALE_VOICES = {HINDI_VOICES["male"]}
+
+# Gemini TTS prebuilt voices that are female. Used when Gemini is the speaker instead of edge.
+FEMALE_GEMINI_VOICES = {
+    "Kore",
+    "Aoede",
+    "Leda",
+    "Zephyr",
+    "Callirrhoe",
+    "Autonoe",
+    "Despina",
+    "Erinome",
+    "Laomedeia",
+    "Achernar",
+    "Gacrux",
+    "Pulcherrima",
+    "Vindemiatrix",
+    "Sulafat",
 }
 GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta"
 
@@ -289,7 +315,7 @@ class GeminiTTS:
         api_key: str,
         models: List[str],
         voice: str = "auto",
-        fallback_voice: str = "Charon",
+        fallback_voice: str = "Kore",  # female: the anchor's identity must survive a fallback
         timeout: int = 180,
     ):
         self.api_key = api_key
@@ -315,12 +341,15 @@ class GeminiTTS:
         if not voice or voice == "auto":
             voice = self.fallback_voice
             try:
+                # Ask for a FEMALE voice first. This used to ask for gender="male", so when the
+                # primary voice was unavailable the channel switched its anchor's gender without
+                # telling anyone. A different-sounding woman is still this channel; a man is not.
                 for params in (
                     {
                         "language_code": "hi-IN",
                         "context": "News",
                         "type": "prebuilt",
-                        "gender": "male",
+                        "gender": "female",
                     },
                     {"language_code": "hi-IN", "type": "prebuilt"},
                 ):
