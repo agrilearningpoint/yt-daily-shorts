@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import shutil
 import subprocess
 from collections.abc import Iterable, Sequence
@@ -43,6 +44,7 @@ THRESHOLDS: dict[str, float] = {
     "min_beats_scored": 0.80,  # fraction of beats that must have a measured score
     "max_black_seconds": 1.5,  # longest acceptable black stretch
     "max_silence_seconds": 2.5,  # longest acceptable silence
+    "max_audio_video_gap": 2.0,  # soundtrack may not run out before the picture ends
     "min_duration": 15.0,  # Shorts must be >= 15 s
     "max_duration": 178.5,  # Shorts allow 3 min since Oct 2024; keep a margin under 180 s
     "min_editor_score": 6.0,  # editorial quality score out of 10
@@ -265,6 +267,65 @@ class PublishGate:
                 detail=f"{scored}/{beats} beats scored",
                 measured=round(coverage, 3),
                 limit=f">= {self.t['min_beats_scored']}",
+            )
+        )
+
+    def probe_stream_seconds(self, video_path: str) -> dict[str, float | None]:
+        """Length of the audio and video streams separately, measured from the container."""
+        out: dict[str, float | None] = {"audio": None, "video": None}
+        ff = shutil.which("ffmpeg")
+        if not ff or not video_path or not Path(video_path).is_file():
+            return out
+        # Counting decoded samples is the only honest measure: `ffmpeg -map 0:a -f null -` reports
+        # the MUXER clock, which keeps ticking past the end of a short audio stream and would hide
+        # exactly the defect this check exists to catch.
+        try:
+            res = subprocess.run(
+                # PTS holes must be filled while measuring, otherwise a track that is complete but
+                # carries timestamp gaps (what a broken adelay/amix leaves behind) reports a length
+                # far shorter than the picture and the real cause stays hidden.
+                [ff, "-hide_banner", "-v", "error", "-i", video_path, "-map", "0:a",
+                 "-af", "aresample=async=1:first_pts=0",
+                 "-f", "s16le", "-ac", "1", "-ar", "8000", "-"],
+                capture_output=True, timeout=600, check=False,
+            )
+            if res.stdout:
+                out["audio"] = round(len(res.stdout) / 2 / 8000, 2)
+        except Exception as exc:  # noqa: BLE001 - unmeasurable is reported as such
+            _log.debug("audio stream probe failed: %s", exc)
+        try:
+            res = subprocess.run(
+                [ff, "-hide_banner", "-i", video_path, "-map", "0:v", "-f", "null", "-"],
+                capture_output=True, text=True, timeout=600, check=False,
+            )
+            times = re.findall(r"time=(\d+):(\d+):([\d.]+)", res.stderr or "")
+            if times:
+                h, m, sec = times[-1]
+                out["video"] = round(int(h) * 3600 + int(m) * 60 + float(sec), 2)
+        except Exception as exc:  # noqa: BLE001 - unmeasurable is reported as such
+            _log.debug("video stream probe failed: %s", exc)
+        return out
+
+    def check_audio_covers_video(self, report: QualityReport, video_path: str) -> None:
+        """The voice track has to reach the end of the picture.
+
+        A renderer that shrinks the clips to fit a duration budget but leaves the voiceover at its
+        original length produces a video whose last ~18 s play in silence -- and the silence check
+        then reports that tail as "3.84 s of dead air" with no hint about the real cause.
+        """
+        measured = self.probe_stream_seconds(video_path)
+        audio, video = measured.get("audio"), measured.get("video")
+        gap = None if audio is None or video is None else float(video) - float(audio)
+        report.facts["audio_covers_video"] = {"audio": audio, "video": video, "gap": gap}
+        report.add(
+            Check(
+                name="audio_covers_video",
+                passed=gap is not None and gap <= self.t["max_audio_video_gap"],
+                detail="unmeasurable"
+                if gap is None
+                else f"sound ends {gap:.2f}s before the picture",
+                measured=None if gap is None else round(gap, 2),
+                limit=f"<= {self.t['max_audio_video_gap']}s",
             )
         )
 
@@ -567,6 +628,7 @@ class PublishGate:
         self.check_duration(report, video_path)
         self.check_visual_match(report, qa_payload)
         self.check_black_and_silence(report, video_path, qa_payload)
+        self.check_audio_covers_video(report, video_path)
         self.check_story_slides(report, timeline, script)
         self.check_ownership(report, production)
         self.check_vision_audit(report, production)

@@ -50,8 +50,8 @@ video:
   news_national_count: 10
   news_international_count: 4
   output_format: "mp4"
-  background_music: true
-  music_volume: 0.14
+  background_music: false   # owner: no synthetic bed under the news. Voice only.
+  music_volume: 0.0
   news_headline_count: 8
   depth_motion: true
   show_headline_chips: true

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 from PIL import Image
 
 from video.creative_variation import CreativeVariationEngine
@@ -70,3 +71,41 @@ def test_frame_and_chip_layers(tmp_path: Path):
     ).size == (1080, 1920)
     assert Image.open(compose_chip(comp, str(tmp_path / "c.png"), "इसरो का नया मिशन")).width < 1080
     compose_title_card(comp, str(tmp_path / "t.jpg"), "60 सेकंड में 26 खबरें", "4 नवंबर 2026")
+
+
+def test_beat_tail_trim_removes_dead_air_and_keeps_lengths_in_sync(tmp_path):
+    """Each beat's trailing silence must be cut, and the durations must shrink with it.
+
+    Real edge-tts returns a WordBoundary that carries 0.4-1.1 s of encoder pause per beat. The
+    picture is cut to those durations, so a 135 s bulletin ended up with 39 s of silence and one
+    3.8 s hole in the middle of the news. Trimming the tail and rewriting the durations keeps
+    voice and picture locked together.
+    """
+    import shutil
+    import subprocess
+
+    from video.tts import TTSEngine
+
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        pytest.skip("ffmpeg not available")
+
+    # two beats: 1.0 s of speech, then 1.2 s of dead air -- twice
+    src = tmp_path / "voiceover.m4a"
+    subprocess.run(
+        [
+            ffmpeg, "-y", "-v", "error",
+            "-f", "lavfi", "-i", "sine=frequency=440:duration=1.0",
+            "-f", "lavfi", "-i", "anullsrc=r=16000:cl=mono:d=1.2",
+            "-filter_complex",
+            "[0:a][1:a]concat=n=2:v=0:a=1[beat];[beat][beat]concat=n=2:v=0:a=1[a]",
+            "-map", "[a]", "-c:a", "aac", str(src),
+        ],
+        check=True,
+        capture_output=True,
+    )
+
+    path, durs = TTSEngine.trim_beat_tails(str(src), [2.2, 2.2], [])
+    assert Path(path).is_file()
+    assert sum(durs) < 4.4 - 0.5  # the dead air is gone
+    assert all(d > 0.5 for d in durs)  # the speech itself is kept

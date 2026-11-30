@@ -129,6 +129,12 @@ class VisionAuditor:
             # gradient, no photograph. Asking a vision model "does this picture illustrate
             # 'अब देश की बड़ी खबरें'" only produces noise, and a failure here would stop a video
             # whose visuals are perfectly fine.
+            # A 'today' beat is the date / panchang / rashifal / market opening. The screen
+            # intentionally shows a designed card (diya, calendar type, zodiac wheel) for a line
+            # like "आज 30 नवंबर 2026, सोमवार का दिन है". There is no photograph to be wrong.
+            if str(beat.get("section") or "").strip() == "today":
+                report["skipped"].append({"time": beat.get("start", 0), "why": "today card"})
+                continue
             if str(beat.get("kind") or "") in ("section", "outro") or _is_section_card(beat):
                 report["skipped"].append({"time": beat.get("start", 0), "why": "section card"})
                 continue
@@ -231,6 +237,9 @@ def _beats(timeline: dict[str, Any] | None) -> list[dict[str, Any]]:
                 "start": data.get("audio_start", data.get("start", 0.0)),
                 "end": data.get("audio_end", data.get("end", 0.0)),
                 "visual_path": data.get("visual_path", ""),
+                # carried through so the auditor can tell a designed card from a photograph
+                "section": data.get("section", ""),
+                "kind": data.get("kind", ""),
             }
         )
     return [b for b in out if b["text"]]

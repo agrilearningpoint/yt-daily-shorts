@@ -130,3 +130,39 @@ def test_dry_run_and_live_share_the_same_gate(tmp_path):
 
     source = inspect.getsource(PublishGate.run)
     assert "dry_run" not in source
+
+
+def test_audio_that_ends_before_the_picture_is_blocked(tmp_path, monkeypatch):
+    """A soundtrack shorter than the video plays its last seconds over dead air.
+
+    This is the defect that shipped a 135 s bulletin whose voice stopped at 117 s: the silence
+    check reported "3.84 s of dead air" and nobody could tell the two problems apart.
+    """
+    gate = PublishGate()
+    monkeypatch.setattr(
+        gate, "probe_stream_seconds", lambda _p: {"audio": 117.26, "video": 135.13}
+    )
+    report = QualityReport(video_id="t")
+    gate.check_audio_covers_video(report, "unused.mp4")
+    check = next(c for c in report.checks if c.name == "audio_covers_video")
+    assert check.passed is False
+    assert "17.87" in check.detail
+
+
+def test_audio_that_reaches_the_end_passes(tmp_path, monkeypatch):
+    gate = PublishGate()
+    monkeypatch.setattr(gate, "probe_stream_seconds", lambda _p: {"audio": 135.0, "video": 135.1})
+    report = QualityReport(video_id="t")
+    gate.check_audio_covers_video(report, "unused.mp4")
+    check = next(c for c in report.checks if c.name == "audio_covers_video")
+    assert check.passed is True
+
+
+def test_unmeasurable_audio_is_a_failure_not_a_pass(monkeypatch):
+    gate = PublishGate()
+    monkeypatch.setattr(gate, "probe_stream_seconds", lambda _p: {"audio": None, "video": None})
+    report = QualityReport(video_id="t")
+    gate.check_audio_covers_video(report, "unused.mp4")
+    check = next(c for c in report.checks if c.name == "audio_covers_video")
+    assert check.passed is False
+    assert check.detail == "unmeasurable"

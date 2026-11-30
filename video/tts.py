@@ -808,6 +808,131 @@ class TTSEngine:
             durs[-1] = round(max(0.15, durs[-1] + diff), 3)
         return durs, beat_words
 
+
+    def _final_trim(self, final: str, durs: List[float], beat_words: List[List]):
+        """Apply the beat-tail trim, never letting it break a good render."""
+        try:
+            return self.trim_beat_tails(final, durs, beat_words)
+        except Exception as exc:  # noqa: BLE001 - a nicer voiceover must never fail the run
+            logger.warning("beat-tail trim skipped: %s", exc)
+        return final, list(durs)
+
+    @staticmethod
+    def trim_beat_tails(audio_path: str, durations: List[float], beat_words: List[List]) -> Tuple[str, List[float]]:
+        """Cut the dead air each beat leaves at its tail, then rewrite the durations to match.
+
+        edge-tts hands back a WordBoundary per beat, and those boundaries carry the encoder's
+        trailing pause (0.4-1.1 s per beat). The picture is cut to the durations, so every beat
+        ends with a quarter of a second of silence -- 39 s of the 135 s bulletin, and up to 3 s in
+        one place. Splitting the audio at the *voiced* end of each beat and re-concatenating keeps
+        voice and picture locked together while removing the waste.
+        """
+        ffmpeg = shutil.which("ffmpeg") or "ffmpeg"
+        if not durations or not Path(audio_path).is_file():
+            return audio_path, durations
+        try:
+            res = subprocess.run(
+                [ffmpeg, "-v", "error", "-i", audio_path, "-map", "0:a",
+                 "-f", "s16le", "-ac", "1", "-ar", "16000", "-"],
+                capture_output=True, timeout=600,
+            )
+            pcm = res.stdout
+        except Exception:
+            return audio_path, durations
+        if not pcm:
+            return audio_path, durations
+        import numpy as np
+
+        audio = np.frombuffer(pcm, dtype=np.int16).astype(np.float32) / 32768.0
+        win = 400  # 25 ms
+        n = len(audio) // win
+        if n == 0:
+            return audio_path, durations
+        energy = np.sqrt((audio[: n * win].reshape(n, win) ** 2).mean(axis=1))
+        voiced = energy > 10 ** (-40 / 20)
+
+        edges, t = [0.0], 0.0
+        for d in durations:
+            t += d
+            edges.append(t)
+
+        # For each beat, pull its end back to the last voiced window inside it.
+        keep: List[float] = []
+        cut_plan: List[Tuple[float, float]] = []
+        tail_breath = 0.06
+        for i, d in enumerate(durations):
+            start, end = edges[i], edges[i + 1]
+            a, b = int(start / 0.025), min(int(end / 0.025), n)
+            # Walk back from the beat's end to its last voiced window. A beat can be almost
+            # entirely silence (edge-tts pads short announcements heavily), so the scan has to
+            # reach k == a; the earlier version stopped one window short and silently changed
+            # nothing at all.
+            last = b
+            for k in range(b - 1, a - 1, -1):
+                if voiced[k]:
+                    last = k + 1
+                    break
+            new_end = min(end, last * 0.025 + tail_breath)
+            new_end = max(new_end, start + 0.15)
+            keep.append(round(new_end - start, 3))
+            cut_plan.append((start, new_end))
+        if sum(keep) <= 0:
+            return audio_path, durations
+        saved = round(sum(durations) - sum(keep), 2)
+        if saved < 1.0:
+            return audio_path, durations
+
+        # Rebuild the track: one trimmed slice per beat, joined in order.
+        trimmed = str(Path(audio_path).with_name("voiceover_trimmed.m4a"))
+        parts: List[str] = []
+        for idx, (a, b) in enumerate(cut_plan):
+            seg_path = str(Path(audio_path).with_name(f"_beat_{idx:03d}.m4a"))
+            subprocess.run(
+                [ffmpeg, "-y", "-v", "error", "-i", audio_path,
+                 "-ss", f"{a:.3f}", "-to", f"{b:.3f}",
+                 "-c:a", "aac", "-b:a", "192k", "-ar", "44100", seg_path],
+                capture_output=True, timeout=120,
+            )
+            if Path(seg_path).is_file():
+                parts.append(seg_path)
+        if len(parts) != len(cut_plan):
+            return audio_path, durations
+        listing = Path(audio_path).with_name("_beats.txt")
+        listing.write_text("".join(f"file '{Path(p).resolve().as_posix()}'\n" for p in parts), encoding="utf-8")
+        res = subprocess.run(
+            [ffmpeg, "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", str(listing),
+             "-c:a", "aac", "-b:a", "192k", trimmed],
+            capture_output=True, timeout=300,
+        )
+        for pth in parts:
+            Path(pth).unlink(missing_ok=True)
+        listing.unlink(missing_ok=True)
+        if res.returncode != 0 or not Path(trimmed).is_file():
+            return audio_path, durations
+
+        # Word timings were absolute; shift them onto the tightened timeline.
+        shifted: List[List] = []
+        cursor = 0.0
+        for words, d in zip(beat_words or [], keep):
+            row = []
+            for w in words:
+                start = min(max(w.start - cursor, 0.0), d)
+                end = min(max(w.end - cursor, 0.0), d)
+                try:
+                    row.append(type(w)(
+                        w.word, round(cursor + start, 3), round(cursor + max(end, start + 0.04), 3),
+                        confidence=getattr(w, "confidence", 0.5), source=getattr(w, "source", ""),
+                    ))
+                except TypeError:
+                    row.append(w)
+            shifted.append(row)
+            cursor += d
+        logger.info(
+            "Trimmed %.1fs of beat-tail silence from the voiceover (%.1fs -> %.1fs)",
+            saved, sum(durations), sum(keep),
+        )
+        return trimmed, keep
+
     # -- main API ------------------------------------------------------------
     async def voice_beats(
         self,
@@ -934,6 +1059,7 @@ class TTSEngine:
                         s_words = distribute_words(s.text, d, offset=cursor)
                     beat_words.append(s_words)
                     cursor += d
+                final, durs = self._final_trim(final, durs, beat_words)
                 return VoiceResult(final, durs, "edge-tts", beat_words=beat_words)
         raise TTSError("No TTS provider produced audio")
 

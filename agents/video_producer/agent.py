@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import re
 import shutil
+import subprocess
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -939,6 +940,8 @@ class VideoProducerAgent(BaseAgent):
                         "beat": i,
                         "part": k,
                         "kind": b["kind"],
+                        # the auditor needs to know a date/rashifal card is a card, not a photo
+                        "section": b.get("section", ""),
                         "bg": bg,
                         "chip": b["chip"],
                         "spec": dict(p, _part=k),
@@ -950,7 +953,46 @@ class VideoProducerAgent(BaseAgent):
         # ---- 4. render ---------------------------------------------------------
         final_path = str(out_dir / "final_short.mp4")
         captions = srt_path = None
+        # The renderer divides every clip by `tempo` so the video shrinks to fit the budget. The
+        # voiceover has to receive the SAME atempo, otherwise the picture is 135 s long while the
+        # soundtrack stops at 117 s: the last ~18 s play over dead air, and the publish gate (rightly)
+        # reads the tail as a 3.84 s silence and blocks the video. Build a tempo-matched copy here.
         audio_to_render = voice.audio_path
+        if tempo and abs(tempo - 1.0) > 0.005:
+            sped = str(Path(out_dir) / "voiceover_tempo.m4a")
+            try:
+                subprocess.run(
+                    [
+                        "ffmpeg",
+                        "-y",
+                        "-v",
+                        "error",
+                        "-i",
+                        str(voice.audio_path),
+                        "-filter:a",
+                        f"atempo={tempo:.5f}",
+                        "-c:a",
+                        "aac",
+                        "-b:a",
+                        "192k",
+                        sped,
+                    ],
+                    check=True,
+                    capture_output=True,
+                    timeout=300,
+                )
+                if Path(sped).is_file():
+                    audio_to_render = sped
+                    self.logger.info(
+                        "Voiceover sped by atempo=%.4f for the render (%.1fs -> %.1fs)",
+                        tempo,
+                        probe_duration(str(voice.audio_path)),
+                        probe_duration(sped),
+                    )
+                else:
+                    self.logger.error("atempo produced no file; rendering with the original voiceover")
+            except Exception as exc:  # noqa: BLE001 - never lose a render to a speed-up
+                self.logger.error("Voiceover atempo failed (%s); using the original", exc)
 
         # Keep authoritative synced clips (1:1 locked to measured TTS voice durations!)
         # Populate MasterEditingTimeline from real audio & synced clips rather than overwriting
@@ -964,8 +1006,15 @@ class VideoProducerAgent(BaseAgent):
                 tail=TAIL,
             )
             cur_t = 0.0
-            for seg, sc_clip, qd in zip(timeline.segments, clips, q_tl_durs):
+            for idx, (seg, sc_clip, qd) in enumerate(
+                zip(timeline.segments, clips, q_tl_durs)
+            ):
                 seg.visual_path = sc_clip.background or seg.visual_path
+                # The vision audit has to know that a date/rashifal/section beat is a DRAWN CARD,
+                # not a photograph. Without this it judged a diya photograph under "30 नवंबर 2026"
+                # as a mismatch and blocked an otherwise perfect video.
+                if idx < len(clip_meta):
+                    seg.section = str(clip_meta[idx].get("section", "") or "")
                 seg.overlay_path = sc_clip.overlay
                 seg.measured_duration = round(qd, 4)
                 seg.audio_start = round(cur_t, 4)
@@ -1408,9 +1457,12 @@ def _render_qa(path: str) -> dict:
                 "-i",
                 path,
                 "-vf",
-                "blackdetect=d=0.4:pix_th=0.08",
+                # SAME thresholds the publish gate uses. They used to differ (-45 dB / 1.2 s here
+                # vs -40 dB / 0.1 s in the gate), so the producer reported 1.31 s of silence and
+                # the gate measured 3.84 s on the very same file and blocked the video.
+                "blackdetect=d=0.1:pix_th=0.10",
                 "-af",
-                "silencedetect=n=-45dB:d=1.2",
+                "silencedetect=n=-40dB:d=0.1",
                 "-f",
                 "null",
                 "-",

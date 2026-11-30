@@ -526,14 +526,18 @@ class VideoRenderer:
                 mix.append("[fxsub]")
             fc.append(f"[{h_i}:a]volume=0.25,afade=t=out:st=1.0:d=0.8[hit]")
             mix.append("[hit]")
+        # `aresample=async=1` closes the holes that adelay/amix leave in the timeline. Without it
+        # the muxed audio keeps PTS gaps: the file is 135 s long but decodes to 117 s of samples,
+        # so `-t total` fills the tail with nothing and the last 18 s play in silence.
+        hole_fix = "aresample=async=1:first_pts=0,"
         if len(mix) == 1:
             fc.append(
-                f"[voice]loudnorm=I=-14:TP=-1.5:LRA=11,afade=t=in:st=0:d=0.25,afade=t=out:st={max(total - 0.6, 0):.2f}:d=0.6[aout]"
+                f"[voice]{hole_fix}loudnorm=I=-14:TP=-1.5:LRA=11,afade=t=in:st=0:d=0.25,afade=t=out:st={max(total - 0.6, 0):.2f}:d=0.6[aout]"
             )
         else:
             fc.append(
                 "".join(mix) + f"amix=inputs={len(mix)}:normalize=0:duration=first,"
-                f"loudnorm=I=-14:TP=-1.5:LRA=11,afade=t=in:st=0:d=0.25,afade=t=out:st={max(total - 0.6, 0):.2f}:d=0.6[aout]"
+                f"{hole_fix}loudnorm=I=-14:TP=-1.5:LRA=11,afade=t=in:st=0:d=0.25,afade=t=out:st={max(total - 0.6, 0):.2f}:d=0.6[aout]"
             )
 
         vmap, vcodec = ["-map", "0:v"], ["-c:v", "copy"]
