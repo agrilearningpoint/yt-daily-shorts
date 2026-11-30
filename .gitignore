@@ -85,3 +85,9 @@ desktop.ini
 # allow bundled royalty-free music
 !assets/music/*.mp3
 !assets/music/*.m4a
+
+# OAuth token copies — never commit any of these
+token.json
+**/token.json
+token*.json
+token.json.*

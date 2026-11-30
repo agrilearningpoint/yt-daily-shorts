@@ -45,6 +45,29 @@ class YouTubeOAuthManager:
         data = parse_json_secret(self.client_secret_data) or {}
         return data.get("installed") or data.get("web") or data
 
+    @staticmethod
+    def _explain_dead_token(raw_error: str) -> str:
+        """Turn Google's opaque refresh error into the actual cause and the one fix.
+
+        A token minted while the consent screen is in "Testing" dies after 7 days even
+        though it has a refresh_token. Google reports that as ``invalid_grant``, which
+        the pipeline used to surface as "OAuth refresh failed" — indistinguishable from
+        a network blip. Naming the rule here means the operator sees the fix and not a
+        stack trace, right where the death happens instead of at publish time.
+        """
+        text = str(raw_error)
+        if "invalid_grant" not in text:
+            return f"OAuth refresh failed: {text}"
+        return (
+            "OAuth refresh failed — the refresh token is DEAD, not a network problem.\n"
+            f"Google said: {text}\n"
+            "Cause: the token was minted while the consent screen was in \"Testing\", "
+            "so Google expires it after 7 days even though a refresh_token exists.\n"
+            "Fix: open Google Auth Platform -> Audience -> PUBLISH APP (status becomes "
+            "\"In production\"), then mint one new token with scripts/one_click_auth.py. "
+            "That token has no expiry."
+        )
+
     def get_credentials(self):
         try:
             from google.auth.transport.requests import Request
@@ -75,6 +98,6 @@ class YouTubeOAuthManager:
                 return None
             return creds
         except Exception as exc:
-            self.last_error = f"OAuth refresh failed: {exc}"
+            self.last_error = self._explain_dead_token(exc)
             logger.error(self.last_error)
             return None
