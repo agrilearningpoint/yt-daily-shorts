@@ -10,6 +10,13 @@ from typing import Any, Dict, Optional
 
 logger = logging.getLogger("youtube.oauth")
 
+try:  # google-auth is optional at import time (dry runs and tests do not need it)
+    from google.auth.exceptions import RefreshError
+except Exception:  # pragma: no cover - fallback so the module always imports
+
+    class RefreshError(Exception):  # type: ignore[no-redef]
+        pass
+
 SCOPES = [
     "https://www.googleapis.com/auth/youtube.upload",
     "https://www.googleapis.com/auth/youtube.readonly",
@@ -74,7 +81,32 @@ class YouTubeOAuthManager:
                 logger.error(self.last_error)
                 return None
             return creds
+        except RefreshError as exc:  # type: ignore[misc]
+            # A dead refresh token is not a transient error and retrying will never help.
+            self.last_error = self._explain_dead_token(str(exc))
+            logger.error(self.last_error)
+            return None
         except Exception as exc:
             self.last_error = f"OAuth refresh failed: {exc}"
             logger.error(self.last_error)
             return None
+
+    @staticmethod
+    def _explain_dead_token(detail: str) -> str:
+        """Turn Google's terse 'invalid_grant' into something the channel owner can act on.
+
+        Discovered the hard way on 2026-11-30: a token minted days earlier was already dead and
+        the log only said 'OAuth refresh failed', which reads like a network hiccup.
+        """
+        d = (detail or "").lower()
+        if "invalid_grant" not in d and "expired or revoked" not in d:
+            return f"OAuth refresh failed: {detail}"
+        reason = (
+            "The refresh token is dead (invalid_grant). Most likely cause: the OAuth consent "
+            "screen is still in 'Testing' status, and Google expires those refresh tokens after "
+            "7 days. Fix it once: Google Cloud Console -> APIs & Services -> OAuth consent "
+            "screen -> PUBLISH APP (set it to 'In production'). Then mint a new token with "
+            "`python scripts/one_click_auth.py`. Other causes: access removed at "
+            "myaccount.google.com/permissions, or the token sat unused for six months."
+        )
+        return reason + f" [google said: {detail}]"
