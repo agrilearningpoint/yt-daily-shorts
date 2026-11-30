@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+
 from core.configuration import LLMConfig, load_config
 from core.llm_client import OpenAICompatProvider, build_llm
 
@@ -21,7 +22,7 @@ def test_pool_deduplicates_primary():
 
 
 def test_agnes_is_a_text_provider():
-    assert "agnes" in LLMConfig()
+    assert "agnes" in LLMConfig().keys()
     assert OpenAICompatProvider.BASE_URLS["agnes"] == "https://apihub.agnes-ai.com/v1"
 
 
@@ -111,9 +112,8 @@ def test_provider_order_drops_ollama_and_keeps_mistral():
 
 
 def test_settings_models_are_the_probed_ones():
-    from pathlib import Path
-
     import yaml
+    from pathlib import Path
 
     cfg = yaml.safe_load(Path("config/settings.yaml").read_text())["llm"]
     models = cfg["models"]
@@ -151,7 +151,6 @@ def test_transport_timeout_rotates_to_the_next_key():
 
 def test_a_model_that_keeps_503ing_is_dropped_for_the_run():
     import asyncio
-
     from core.llm_client import FallbackLLM, LLMError
 
     class Always503:
@@ -234,8 +233,7 @@ def test_quality_tier_puts_the_flagship_first(monkeypatch):
 
 def test_quality_tier_still_falls_back_when_the_flagship_dies(monkeypatch):
     import asyncio
-
-    from core.llm_client import LLMError, build_llm
+    from core.llm_client import build_llm, LLMError
 
     monkeypatch.setattr("core.llm_client.discover_models", lambda *a, **k: [])
     cfg = LLMConfig(gemini_api_key="g1", groq_api_key="q1")
@@ -286,7 +284,6 @@ def test_script_and_seo_ask_for_the_quality_tier():
 
 def test_a_hung_model_is_retired_after_one_timeout():
     import asyncio
-
     from core.llm_client import FallbackLLM, LLMError
 
     class Hung:
@@ -323,7 +320,6 @@ def test_a_hung_model_is_retired_after_one_timeout():
 
 def test_a_spent_daily_quota_parks_the_model_for_the_run():
     import asyncio
-
     from core.llm_client import FallbackLLM, LLMError
 
     class NoQuota:

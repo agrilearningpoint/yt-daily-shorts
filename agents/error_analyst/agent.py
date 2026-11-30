@@ -39,9 +39,9 @@ class ErrorAnalystAgent(BaseAgent):
         rows: List[Dict[str, Any]] = []
         try:
             for v in self.state.get_failed_videos():
-                if str(getattr(v, "state", "")).lower().endswith("failed") and getattr(
-                    v, "error_message", ""
-                ):
+                st_raw = getattr(v, "state", "")
+                st_val = getattr(st_raw, "value", st_raw)
+                if str(st_val).lower() == "failed" and getattr(v, "error_message", ""):
                     rows.append(
                         {
                             "video_id": getattr(v, "video_id", ""),
@@ -76,7 +76,9 @@ class ErrorAnalystAgent(BaseAgent):
         for name, count in classes.most_common():
             fix = ERROR_CLASSES.get(name, {}).get("fix", "")
             example = next((f["error"] for f in failed if classify_error(f["error"]) == name), "")
-            lessons.append({"class": name, "count": str(count), "fix": fix, "example": example[:200]})
+            lessons.append(
+                {"class": name, "count": str(count), "fix": fix, "example": example[:200]}
+            )
             logger.info("failure class %-16s x%-3d %s", name, count, fix[:60])
 
         DATA.mkdir(exist_ok=True)
@@ -91,7 +93,7 @@ class ErrorAnalystAgent(BaseAgent):
             top = lessons[:3]
             fragment = (
                 "AVOID REPEATING THESE PIPELINE FAILURES: "
-                + "; ".join(f"{les['class']} ({les['count']}x)" for les in top)
+                + "; ".join(f"{item['class']} ({item['count']}x)" for item in top)
                 + "."
             )
         return AgentResult(
@@ -108,7 +110,6 @@ class ErrorAnalystAgent(BaseAgent):
 
 def main() -> int:  # convenience CLI
     import asyncio
-
     from core.configuration import load_config
     from core.state_manager import StateManager
 

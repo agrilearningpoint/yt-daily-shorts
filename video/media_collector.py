@@ -5,12 +5,11 @@ If nothing usable is found the scene composer draws a designed text card.
 
 from __future__ import annotations
 
-import contextlib
 import hashlib
-import io
-import logging
 import os
 import re
+import io
+import logging
 from dataclasses import dataclass
 from pathlib import Path
 from typing import List, Optional
@@ -44,7 +43,7 @@ class MediaCollector:
         timeout: int = 15,
         agnes_key: str = "",
         agnes_model: str = "agnes-image-2.5-flash",
-        use_publisher_images: bool = False,
+        use_publisher_images: bool = True,
         use_news_photos: bool = True,
         cf_token: str = "",
         cf_account: str = "",
@@ -59,6 +58,7 @@ class MediaCollector:
         self.use_openverse = use_openverse
         self.timeout = timeout
         self._used: set = set()
+        self._used_hashes: set = set()
         self.agnes_key = agnes_key
         self.agnes_model = agnes_model
         self.use_publisher_images = use_publisher_images
@@ -87,15 +87,20 @@ class MediaCollector:
             if self._looks_blank(img):
                 logger.info("rejecting blank/logo-like image %s", url)
                 return None
+            digest = hashlib.sha1(img.tobytes()).hexdigest()
+            if digest in self._used_hashes:
+                logger.info("rejecting duplicate image content %s", url)
+                return None
             img.save(dest, "JPEG", quality=92)
             self._used.add(url)
+            self._used_hashes.add(digest)
             return str(dest)
         except Exception as exc:
             logger.debug("download failed %s: %s", url, exc)
             return None
 
     @staticmethod
-    def _looks_blank(img: Image.Image) -> bool:
+    def _looks_blank(img: "Image.Image") -> bool:
         """Flat images (transparent logos, white documents, solid fills) look empty on screen."""
         g = img.convert("L").resize((64, 64))
         px = list(g.getdata())
@@ -104,13 +109,25 @@ class MediaCollector:
         flat = sum(1 for v in px if v > 235 or v < 20) / len(px)
         return std < 18 or flat > 0.7
 
-    _STOP = frozenset(
-        {"with", "from", "the", "and", "for", "india", "indian", "photo", "image", "people", "during"}
-    )
+    _STOP = {
+        "with",
+        "from",
+        "the",
+        "and",
+        "for",
+        "india",
+        "indian",
+        "photo",
+        "image",
+        "people",
+        "during",
+    }
 
     def _relevant(self, query: str, text: str, share: float = 2 / 3) -> bool:
         """The photo's own alt text/tags must mention the query's key words (stops random stock photos)."""
-        want = [w for w in re.findall(r"[a-z]+", query.lower()) if len(w) > 3 and w not in self._STOP]
+        want = [
+            w for w in re.findall(r"[a-z]+", query.lower()) if len(w) > 3 and w not in self._STOP
+        ]
         if not want:
             return True
         low = text.lower()
@@ -128,7 +145,9 @@ class MediaCollector:
                 timeout=self.timeout,
             )
             for p in r.json().get("photos", []):
-                if not self._relevant(query, p.get("alt", "") + " " + p.get("url", "").replace("-", " ")):
+                if not self._relevant(
+                    query, p.get("alt", "") + " " + p.get("url", "").replace("-", " ")
+                ):
                     continue
                 if self._download(p["src"]["large2x"], dest):
                     return MediaAsset(
@@ -142,7 +161,9 @@ class MediaCollector:
             logger.warning("Pexels error: %s", exc)
         return None
 
-    def _clip(self, url: str, dest: Path, source: str, credit: str, page: str) -> Optional[MediaAsset]:
+    def _clip(
+        self, url: str, dest: Path, source: str, credit: str, page: str
+    ) -> Optional[MediaAsset]:
         """Download a short stock clip + grab a still frame (used for vision check / title cards)."""
         if not url or url in self._used:
             return None
@@ -156,6 +177,7 @@ class MediaCollector:
                     for chunk in r.iter_content(1 << 16):
                         size += len(chunk)
                         if size > 40 * 1024 * 1024:
+                            vid.unlink(missing_ok=True)
                             return None
                         fh.write(chunk)
             import subprocess
@@ -184,6 +206,7 @@ class MediaCollector:
             self._used.add(url)
             return MediaAsset(str(dest), source, credit, page, video=str(vid))
         except Exception as exc:
+            vid.unlink(missing_ok=True)
             logger.debug("clip download failed: %s", exc)
             return None
 
@@ -203,7 +226,8 @@ class MediaCollector:
                 files = [
                     f
                     for f in v.get("video_files", [])
-                    if f.get("file_type") == "video/mp4" and 960 <= int(f.get("height") or 0) <= 1920
+                    if f.get("file_type") == "video/mp4"
+                    and 960 <= int(f.get("height") or 0) <= 1920
                 ]
                 files.sort(key=lambda f: abs(int(f.get("height") or 0) - 1920))
                 if files:
@@ -234,7 +258,11 @@ class MediaCollector:
                     continue
                 url = ((h.get("videos") or {}).get("medium") or {}).get("url", "")
                 a = self._clip(
-                    url, dest, "pixabay-video", f"Video: {h.get('user', '')} (Pixabay)", h.get("pageURL", "")
+                    url,
+                    dest,
+                    "pixabay-video",
+                    f"Video: {h.get('user', '')} (Pixabay)",
+                    h.get("pageURL", ""),
                 )
                 if a:
                     return a
@@ -252,7 +280,12 @@ class MediaCollector:
                 "https://api.unsplash.com/search/photos",
                 headers=h,
                 timeout=self.timeout,
-                params={"query": query, "per_page": 10, "orientation": "portrait", "content_filter": "high"},
+                params={
+                    "query": query,
+                    "per_page": 10,
+                    "orientation": "portrait",
+                    "content_filter": "high",
+                },
             )
             for p in r.json().get("results", []) if r.ok else []:
                 text = " ".join(
@@ -268,9 +301,10 @@ class MediaCollector:
                 if not self._relevant(query, text):
                     continue
                 if self._download(p["urls"]["regular"], dest):
-                    # API guideline: register the download; a failure here must not lose the photo
-                    with contextlib.suppress(Exception):
+                    try:  # API guideline: register the download
                         requests.get(p["links"]["download_location"], headers=h, timeout=8)
+                    except Exception:
+                        pass
                     return MediaAsset(
                         str(dest),
                         "unsplash",
@@ -329,14 +363,17 @@ class MediaCollector:
                 },
             )
             pages = sorted(
-                r.json().get("query", {}).get("pages", {}).values(), key=lambda p: p.get("index", 99)
+                r.json().get("query", {}).get("pages", {}).values(),
+                key=lambda p: p.get("index", 99),
             )
             for p in pages:
                 info = (p.get("imageinfo") or [{}])[0]
                 if info.get("mime") not in ("image/jpeg", "image/png", "image/webp"):
                     continue
                 desc = str(info.get("extmetadata", {}).get("ImageDescription", {}).get("value", ""))
-                if not self._relevant(query, p.get("title", "") + " " + re.sub(r"<[^>]+>", " ", desc)):
+                if not self._relevant(
+                    query, p.get("title", "") + " " + re.sub(r"<[^>]+>", " ", desc)
+                ):
                     continue
                 if self._download(info.get("thumburl") or info.get("url"), dest):
                     meta = info.get("extmetadata", {})
@@ -357,14 +394,21 @@ class MediaCollector:
                 "https://api.openverse.org/v1/images/",
                 headers=_UA,
                 timeout=self.timeout,
-                params={"q": query, "license_type": "commercial", "page_size": 8, "mature": "false"},
+                params={
+                    "q": query,
+                    "license_type": "commercial",
+                    "page_size": 8,
+                    "mature": "false",
+                },
             )
             for res in r.json().get("results", []):
                 if (res.get("width") or 0) < 600:
                     continue
                 if self._download(res.get("url"), dest):
-                    credit = f'"{res.get("title", "")}" by {res.get("creator", "unknown")} ({str(res.get("license", "")).upper()} {res.get("license_version", "")}, Openverse)'
-                    return MediaAsset(str(dest), "openverse", credit, res.get("foreign_landing_url", ""))
+                    credit = f"\"{res.get('title', '')}\" by {res.get('creator', 'unknown')} ({str(res.get('license', '')).upper()} {res.get('license_version', '')}, Openverse)"
+                    return MediaAsset(
+                        str(dest), "openverse", credit, res.get("foreign_landing_url", "")
+                    )
         except Exception as exc:
             logger.warning("Openverse error: %s", exc)
         return None
@@ -429,7 +473,9 @@ class MediaCollector:
             r = requests.get(article_url, headers=_UA, timeout=self.timeout)
             m = re.search(
                 r'<meta[^>]+property=["\']og:image["\'][^>]+content=["\']([^"\']+)', r.text, re.I
-            ) or re.search(r'<meta[^>]+content=["\']([^"\']+)["\'][^>]+property=["\']og:image', r.text, re.I)
+            ) or re.search(
+                r'<meta[^>]+content=["\']([^"\']+)["\'][^>]+property=["\']og:image', r.text, re.I
+            )
             url = m.group(1) if m else ""
             if not url:  # PIB pages: first large content image
                 m2 = re.search(r'<img[^>]+src=["\']([^"\']+(?:\.jpe?g|\.png))["\']', r.text, re.I)
@@ -446,13 +492,24 @@ class MediaCollector:
 
     # ------------------------------------------------------------------
     def find_image(
-        self, keywords: str, dest_path: str, preferred_url: str = "", entity: str = "", article_url: str = ""
+        self,
+        keywords: str,
+        dest_path: str,
+        preferred_url: str = "",
+        entity: str = "",
+        article_url: str = "",
     ) -> Optional[MediaAsset]:
         dest = Path(dest_path)
         dest.parent.mkdir(parents=True, exist_ok=True)
+        # "card" means: draw it, do not search for it. A stock search for a date line returns an
+        # old calendar photo from the wrong year, which looks broken on screen.
+        if str(entity or "").strip().lower() == "card" or str(keywords or "").strip().lower() == "card":
+            return None
         query = " ".join((keywords or "india").split()[:5])
         if preferred_url and self._download(preferred_url, dest):
-            return MediaAsset(str(dest), "wikipedia", "Image: Wikipedia / Wikimedia Commons", preferred_url)
+            return MediaAsset(
+                str(dest), "wikipedia", "Image: Wikipedia / Wikimedia Commons", preferred_url
+            )
         if article_url:
             asset = self.article_image(article_url, dest)
             if asset:
@@ -525,7 +582,9 @@ class MediaCollector:
                 )
                 pages = list(r.json().get("query", {}).get("pages", {}).values())
                 want = {w for w in re.findall(r"[a-z0-9]+", entity.lower()) if len(w) > 2}
-                got = set(re.findall(r"[a-z0-9]+", (pages[0].get("title", "") if pages else "").lower()))
+                got = set(
+                    re.findall(r"[a-z0-9]+", (pages[0].get("title", "") if pages else "").lower())
+                )
                 if not pages or not want or len(want & got) / len(want) < 0.6:
                     return None
             page = pages[0]
@@ -542,9 +601,27 @@ class MediaCollector:
                     "wikipedia",
                     f"{page.get('title', entity)} — Wikipedia/Wikimedia Commons",
                     page.get("fullurl", ""),
+                    labels=f"{entity} {page.get('title', '')}",
                 )
         except Exception as exc:
             logger.debug("Wikipedia exact image failed for %s: %s", entity, exc)
+        return None
+
+    def generate_illustration(self, visual: str, dest: Path, mode: str = "news") -> Optional[MediaAsset]:
+        """Draw a picture FROM THIS LINE. Used when no real photo of the subject exists.
+
+        The alternative — dropping in a generic landmark because the category matched — is how
+        a Chinese skyline ended up under a story about a Punjab ration card. A picture made from
+        the words always fits the words.
+        """
+        for maker in (self._agnes, self._cloudflare, self._huggingface):
+            try:
+                asset = maker(visual, Path(dest), mode)
+            except Exception as exc:  # noqa: BLE001 - any one image service may be down
+                logger.debug("illustration via %s failed: %s", getattr(maker, "__name__", "?"), exc)
+                asset = None
+            if asset and getattr(asset, "path", "") and Path(asset.path).exists():
+                return asset
         return None
 
     def _agnes(self, visual: str, dest: Path, mode: str = "news") -> Optional[MediaAsset]:
@@ -576,7 +653,12 @@ class MediaCollector:
                             "Authorization": f"Bearer {self.agnes_key}",
                             "Content-Type": "application/json",
                         },
-                        json={"model": self.agnes_model, "prompt": prompt, "size": "1K", "ratio": "9:16"},
+                        json={
+                            "model": self.agnes_model,
+                            "prompt": prompt,
+                            "size": "1K",
+                            "ratio": "9:16",
+                        },
                     )
                 if r.status_code == 429:
                     if attempt == 2:
@@ -612,9 +694,9 @@ class MediaCollector:
     def _news_candidates(self, query: str, want: int = 6) -> List[tuple]:
         """Real photos of the SAME event from several outlets (Bing News RSS -> each article's og:image).
         Cached per story so every small part of one story can take a different real photo."""
-        import html
         import threading
         import urllib.parse
+        import html
 
         if not hasattr(self, "_nc_cache"):
             self._nc_cache, self._nc_lock = {}, threading.Lock()
@@ -645,29 +727,50 @@ class MediaCollector:
             for it in items:
                 if len(found) >= want:
                     break
-                title = html.unescape((re.search(r"<title>(.*?)</title>", it, re.S) or [None, ""])[1])
+                title = html.unescape(
+                    (re.search(r"<title>(.*?)</title>", it, re.S) or [None, ""])[1]
+                )
                 link = html.unescape((re.search(r"<link>(.*?)</link>", it, re.S) or [None, ""])[1])
-                real = urllib.parse.parse_qs(urllib.parse.urlparse(link).query).get("url", [link])[0]
-                if not real.startswith("http") or real in seen or not self._news_match(query, title):
+                real = urllib.parse.parse_qs(urllib.parse.urlparse(link).query).get("url", [link])[
+                    0
+                ]
+                if (
+                    not real.startswith("http")
+                    or real in seen
+                    or not self._news_match(query, title)
+                ):
                     continue
                 rhost = re.sub(r"^https?://(www\.)?", "", real).split("/")[0]
                 if self._SOCIAL_HOST.search(rhost):
                     continue  # social posts give profile pictures/screenshots, not event photos
                 seen.add(real)
                 try:
-                    page = requests.get(real, headers=_UA, timeout=self.timeout).text
+                    resp = requests.get(real, headers=_UA, timeout=self.timeout)
+                    if not resp.ok:
+                        continue
+                    page = resp.text
                 except Exception:
                     continue
                 m = (
-                    re.search(r'<meta[^>]+property=["\']og:image["\'][^>]+content=["\']([^"\']+)', page, re.I)
-                    or re.search(
-                        r'<meta[^>]+content=["\']([^"\']+)["\'][^>]+property=["\']og:image', page, re.I
+                    re.search(
+                        r'<meta[^>]+property=["\']og:image["\'][^>]+content=["\']([^"\']+)',
+                        page,
+                        re.I,
                     )
                     or re.search(
-                        r'<meta[^>]+name=["\']twitter:image["\'][^>]+content=["\']([^"\']+)', page, re.I
+                        r'<meta[^>]+content=["\']([^"\']+)["\'][^>]+property=["\']og:image',
+                        page,
+                        re.I,
+                    )
+                    or re.search(
+                        r'<meta[^>]+name=["\']twitter:image["\'][^>]+content=["\']([^"\']+)',
+                        page,
+                        re.I,
                     )
                 )
-                img = html.unescape(m.group(1)) if m else ""
+                img = html.unescape(m.group(1)).strip() if m else ""
+                if img:
+                    img = urllib.parse.urljoin(real, img)
                 key = img.split("?")[0]
                 if not img or self._BAD_IMG.search(key) or key in seen:
                     continue
@@ -680,7 +783,9 @@ class MediaCollector:
         logger.info("News photos for '%s': %d real candidates", query[:60], len(found))
         return found
 
-    def _news_photo(self, query: str, dest: Path, index: int = 0, cycle: bool = True) -> Optional[MediaAsset]:
+    def _news_photo(
+        self, query: str, dest: Path, index: int = 0, cycle: bool = True
+    ) -> Optional[MediaAsset]:
         """Real photo of the SAME event. Part k of a story takes candidate k, so parts differ."""
         if not self.use_news_photos or not query:
             return None
@@ -693,12 +798,30 @@ class MediaCollector:
         for j in order:
             img, host, real = cands[j]
             if self._download(img, dest):
-                return MediaAsset(str(dest), "news", f"Photo: {host}", real, labels=f"{query} {host}")
+                return MediaAsset(
+                    str(dest), "news", f"Photo: {host}", real, labels=f"{query} {host}"
+                )
         return None
 
     def _news_match(self, query: str, title: str) -> bool:
         """Another outlet's headline about the same event: enough shared names/words (works for Hindi too)."""
-        stop = {"के", "की", "का", "में", "से", "को", "और", "पर", "ने", "है", "हैं", "लिए", "एक", "यह", "बड़ी"}
+        stop = {
+            "के",
+            "की",
+            "का",
+            "में",
+            "से",
+            "को",
+            "और",
+            "पर",
+            "ने",
+            "है",
+            "हैं",
+            "लिए",
+            "एक",
+            "यह",
+            "बड़ी",
+        }
         q = [
             w
             for w in re.findall(r"\w+", query.lower())
@@ -733,12 +856,18 @@ class MediaCollector:
             )
             b64 = (r.json().get("result") or {}).get("image", "") if r.ok else ""
             if not b64:
-                logger.warning("Cloudflare AI image failed: HTTP %s %s", r.status_code, r.text[:160])
+                logger.warning(
+                    "Cloudflare AI image failed: HTTP %s %s", r.status_code, r.text[:160]
+                )
                 return None
             img = Image.open(io.BytesIO(base64.b64decode(b64))).convert("RGB")
             img.save(dest, "JPEG", quality=92)
             return MediaAsset(
-                str(dest), "ai", "AI-generated illustration (Cloudflare Workers AI, FLUX)", "", labels=visual
+                str(dest),
+                "ai",
+                "AI-generated illustration (Cloudflare Workers AI, FLUX)",
+                "",
+                labels=visual,
             )
         except Exception as exc:
             logger.warning("Cloudflare AI error: %s", exc)
@@ -796,6 +925,14 @@ class MediaCollector:
             except Exception:
                 a.match = -1.0
             weak = a.match >= 0 and a.match < min_match
+            # Authentic sources are trusted more, but "authentic" is not the same as "relevant":
+            # a real Wikimedia photo of the wrong subject is still the wrong picture. They keep a
+            # floor on the WORD score (so a generic real photo beats a broken one) but they are no
+            # longer allowed to skip the vision judge entirely — that bypass is how a "2026 World
+            # Press Photo" poster ended up under a date line.
+            trusted = a.source in ("wikipedia", "publisher", "commons")
+            if trusted:
+                a.match = max(a.match, 0.85)
             if self.vision:
                 try:
                     verdict = self.vision(a.path, description)
@@ -803,14 +940,21 @@ class MediaCollector:
                     logger.debug("vision check error: %s", exc)
                     verdict = None
                 if verdict is False:
-                    logger.info("vision rejected %s (%.2f) for '%s'", a.source, a.match, description[:60])
+                    logger.info(
+                        "vision rejected %s (%.2f) for '%s'", a.source, a.match, description[:60]
+                    )
                     return None
                 if verdict is True:
                     a.match = max(a.match, 0.8)
                     return a
+                if trusted and verdict is None:
+                    # no opinion available (quota dead): keep the authentic image, as before
+                    return a
             # no vision opinion: trust the picture only if its own words name the same thing
-            if weak:
-                logger.info("word-check rejected %s (%.2f) for '%s'", a.source, a.match, description[:60])
+            if weak and min_match > 0:
+                logger.info(
+                    "word-check rejected %s (%.2f) for '%s'", a.source, a.match, description[:60]
+                )
                 return None
             return a
 
@@ -820,88 +964,162 @@ class MediaCollector:
         """One picture for one small beat. spec: visual, entity, search, source, article, preferred, publisher."""
         dest = Path(dest_path)
         dest.parent.mkdir(parents=True, exist_ok=True)
-        entity, search, visual = spec.get("entity", ""), spec.get("search", ""), spec.get("visual", "")
+        entity, search, visual = (
+            spec.get("entity", ""),
+            spec.get("search", ""),
+            spec.get("visual", ""),
+        )
+        say = (spec.get("say") or "").strip()
         hint = (spec.get("source") or "").lower()
+        desc = visual or search or entity or say[:100]
+        vlm_desc = (
+            f"{desc} (Spoken Hindi line: {say[:120]})" if (say and desc and say != desc) else desc
+        )
         steps = []
         if spec.get("preferred"):
             steps.append(
                 (
                     "preferred",
-                    lambda: (
-                        self._download(spec["preferred"], dest)
+                    self._checked(
+                        lambda: self._download(spec["preferred"], dest)
                         and MediaAsset(
-                            str(dest), "wikipedia", "Image: Wikipedia / Wikimedia Commons", spec["preferred"]
-                        )
+                            str(dest),
+                            "wikipedia",
+                            "Image: Wikipedia / Wikimedia Commons",
+                            spec["preferred"],
+                            labels=f"{entity} {search}",
+                        ),
+                        vlm_desc,
+                        min_match=0.0,
                     ),
                 )
             )
         if spec.get("article"):
-            steps.append(("article", lambda: self.article_image(spec["article"], dest)))
+            steps.append(
+                (
+                    "article",
+                    self._checked(
+                        lambda: self.article_image(spec["article"], dest), vlm_desc, min_match=0.0
+                    ),
+                )
+            )
         if spec.get("publisher") and self.use_publisher_images:
             steps.append(
                 (
                     "publisher",
-                    lambda: (
-                        self._download(spec["publisher"], dest)
+                    self._checked(
+                        lambda: self._download(spec["publisher"], dest)
                         and MediaAsset(
                             str(dest),
                             "publisher",
                             f"Image: {spec.get('publisher_name', 'news source')}",
                             spec.get("article_page", ""),
-                        )
+                            labels=f"{spec.get('news_query', '')} {search}",
+                        ),
+                        vlm_desc,
+                        min_match=0.0,
                     ),
                 )
             )
-        desc = visual or search or entity
         part = int(spec.get("_part", 0) or 0)
-        ent = [("entity", lambda: entity and self._wikipedia_exact(entity, dest))]
-        if mode == "news" and spec.get("news_query"):
-            # Real photos first: a different real photo of the same story for each part; when the
-            # story has fewer real photos than parts, the person/place photo, then reuse a real one.
-            # fresh same-story photos are already matched by headline: a literal vision check against the
-            # line's scene description wrongly rejected real photos (run 42471690616: 14 rejected), so skip it
-            steps.append(("news", lambda: self._news_photo(spec["news_query"], dest, part, cycle=False)))
+        ent = [
+            (
+                "entity",
+                self._checked(
+                    lambda: entity and self._wikipedia_exact(entity, dest), vlm_desc, min_match=0.0
+                ),
+            )
+        ]
+        if mode == "news" and hint != "ai" and (spec.get("news_query") or search):
+            nq = spec.get("news_query") or search
+            steps.append(
+                (
+                    "news",
+                    self._checked(
+                        lambda: self._news_photo(nq, dest, part, cycle=False),
+                        vlm_desc,
+                        min_match=0.0,
+                    ),
+                )
+            )
+            if spec.get("news_query_en") and spec["news_query_en"] != nq:
+                nq_en = spec["news_query_en"]
+                steps.append(
+                    (
+                        "news-en",
+                        self._checked(
+                            lambda: self._news_photo(nq_en, dest, part, cycle=False),
+                            vlm_desc,
+                            min_match=0.0,
+                        ),
+                    )
+                )
             steps += ent
             ent = []
             steps.append(
                 (
                     "news-reuse",
-                    self._checked(lambda: self._news_photo(spec["news_query"], dest, part, cycle=True), desc),
+                    self._checked(
+                        lambda: self._news_photo(nq, dest, part, cycle=True),
+                        vlm_desc,
+                        min_match=0.0,
+                    ),
                 )
             )
         stock = []
         if self.pexels_key:
-            stock.append(("pexels", self._checked(lambda: search and self._pexels(search, dest), desc)))
+            stock.append(
+                ("pexels", self._checked(lambda: search and self._pexels(search, dest), vlm_desc))
+            )
         if os.getenv("YT_UNSPLASH_ACCESS_KEY"):
-            stock.append(("unsplash", self._checked(lambda: search and self._unsplash(search, dest), desc)))
+            stock.append(
+                (
+                    "unsplash",
+                    self._checked(lambda: search and self._unsplash(search, dest), vlm_desc),
+                )
+            )
         if self.pixabay_key:
-            stock.append(("pixabay", self._checked(lambda: search and self._pixabay(search, dest), desc)))
+            stock.append(
+                ("pixabay", self._checked(lambda: search and self._pixabay(search, dest), vlm_desc))
+            )
         clips = []  # short real-motion stock clips (vision-checked against this line), mixed with photos
         if self.pexels_key:
             clips.append(
-                ("pexels-video", self._checked(lambda: search and self._pexels_video(search, dest), desc))
+                (
+                    "pexels-video",
+                    self._checked(lambda: search and self._pexels_video(search, dest), vlm_desc),
+                )
             )
         if self.pixabay_key:
             clips.append(
-                ("pixabay-video", self._checked(lambda: search and self._pixabay_video(search, dest), desc))
+                (
+                    "pixabay-video",
+                    self._checked(lambda: search and self._pixabay_video(search, dest), vlm_desc),
+                )
             )
         ai = [
             ("ai", lambda: self._agnes(visual or search, dest, mode)),
             ("ai-cf", lambda: self._cloudflare(visual or search, dest, mode)),
             ("ai-hf", lambda: self._huggingface(visual or search, dest, mode)),
         ]
-        # "stock" hint: licensed stock first; otherwise the real photo of the person/thing, then a
-        # matching real clip, then an AI picture drawn from this exact line, and stock only last.
-        order = ent + clips + stock + ai if hint == "stock" else ent + clips + ai + stock
         tail = []
         if self.use_wikimedia:
             tail.append(
                 (
                     "commons",
-                    self._checked(lambda: search and self._commons(" ".join(search.split()[:3]), dest), desc),
+                    self._checked(
+                        lambda: search and self._commons(" ".join(search.split()[:3]), dest),
+                        vlm_desc,
+                    ),
                 )
             )
-        for name, fn in steps + order + tail:
+        if hint == "ai":
+            order = ai + ent + clips + stock
+        elif hint == "stock":
+            order = ent + clips + stock + tail + ai
+        else:  # authentic real photo/entity first, then real stock footage/photos, Wikimedia Commons, then AI
+            order = ent + stock + clips + tail + ai
+        for name, fn in steps + order:
             try:
                 asset = fn()
             except Exception as exc:
@@ -923,7 +1141,6 @@ class MediaCollector:
                 return asset
         except Exception as exc:
             logger.debug("ai fallback failed: %s", exc)
-        return None
         return None
 
     def find_visuals(
@@ -961,7 +1178,9 @@ class MediaCollector:
 
         asset = self.find_image(query, output_path + ".src.jpg")
         comp = SceneComposer()
-        return comp.compose_background(asset.path if asset else None, output_path, seed=scene_number)
+        return comp.compose_background(
+            asset.path if asset else None, output_path, seed=scene_number
+        )
 
     @staticmethod
     def cache_key(text: str) -> str:

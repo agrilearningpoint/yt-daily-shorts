@@ -22,15 +22,17 @@ class SelfLearningAgent(BaseAgent):
             if v.get("video_type") == video_type and v.get("views") is not None
         ]
         if len(vids) < 5:
-            return AgentResult(success=True, data={"style_notes": "", "insights": "Not enough data yet."})
+            return AgentResult(
+                success=True, data={"style_notes": "", "insights": "Not enough data yet."}
+            )
         ranked = sorted(vids, key=lambda v: v.get("views", 0), reverse=True)
         top = ranked[:3]
         bottom = ranked[-3:]
         notes = (
             "PAST PERFORMANCE (learn from it, do not copy): best-performing titles/hooks on this channel: "
-            + " | ".join(f'"{v.get("title", "")}" ({v.get("views", 0)} views)' for v in top)
+            + " | ".join(f"\"{v.get('title', '')}\" ({v.get('views', 0)} views)" for v in top)
             + ". Weakest: "
-            + " | ".join(f'"{v.get("title", "")}"' for v in bottom)
+            + " | ".join(f"\"{v.get('title', '')}\"" for v in bottom)
             + ". Write a hook and title in the style of the best performers."
         )
         avg = sum(v.get("views", 0) for v in vids) / len(vids)

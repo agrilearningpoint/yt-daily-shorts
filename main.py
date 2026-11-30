@@ -48,6 +48,11 @@ def parse_args() -> argparse.Namespace:
         help="Run without uploading to YouTube or making billable API calls",
     )
     parser.add_argument(
+        "--allow-mock",
+        action="store_true",
+        help="Allow mock LLM provider when no API keys are configured (for local testing)",
+    )
+    parser.add_argument(
         "--status",
         action="store_true",
         help="Display today's pipeline status and recent videos",
@@ -56,6 +61,11 @@ def parse_args() -> argparse.Namespace:
         "--llm-check",
         action="store_true",
         help="Ping every configured LLM provider/model and exit",
+    )
+    parser.add_argument(
+        "--healthcheck",
+        action="store_true",
+        help="Check pipeline health (last run recency, disk space, LLM quota) and exit",
     )
     parser.add_argument(
         "--resume",
@@ -78,7 +88,17 @@ async def main_async() -> int:
     config = load_config()
     if args.dry_run:
         config.set_dry_run(True)
+    if args.allow_mock:
+        config.llm.allow_mock = True
     logger.info("Mode: dry_run=%s strict=%s", config.general.dry_run, config.general.strict_mode)
+
+    if args.healthcheck:
+        from core.healthcheck import check
+
+        healthy, findings = check(config.database.sqlite_path)
+        for line in findings:
+            print(line)
+        return 0 if healthy else 1
 
     if args.llm_check:
         from core.llm_client import health_check
@@ -105,7 +125,9 @@ async def main_async() -> int:
         if not today_videos:
             print("No video production runs recorded for today.")
         for v in today_videos:
-            print(f"[{v.state.value.upper()}] ID: {v.video_id} | Type: {v.video_type} | Title: {v.title}")
+            print(
+                f"[{v.state.value.upper()}] ID: {v.video_id} | Type: {v.video_type} | Title: {v.title}"
+            )
             if v.youtube_url:
                 print(f"   URL: {v.youtube_url}")
             if v.error_message:
@@ -124,9 +146,8 @@ async def main_async() -> int:
     # 5. Execute Daily Pipeline
     video_type = args.video_type
     if video_type == "auto":
-        from datetime import datetime
-
         import pytz
+        from datetime import datetime
 
         hour = datetime.now(pytz.timezone(config.general.timezone)).hour
         video_type = "news" if hour < 11 else "knowledge"

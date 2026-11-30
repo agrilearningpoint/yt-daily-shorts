@@ -8,8 +8,7 @@ from typing import Any, List, Optional
 import pytz
 
 from agents.base_agent import AgentResult, BaseAgent
-from research.daily_context import gather as gather_daily_context
-from research.daily_context import split_market
+from research.daily_context import gather as gather_daily_context, split_market
 from research.news_collector import NewsCollector
 from research.trend_discovery import TrendDiscovery, normalize_day
 
@@ -49,10 +48,29 @@ class ResearchManagerAgent(BaseAgent):
         day_name = normalize_day(kwargs.get("day_name", "")) or self._today()
         self.logger.info("Researching %s — %s (%s)", video_type, topic_category, day_name)
 
+        if video_type == "repurposing":
+            story = kwargs.get("story")
+            topic = kwargs.get("topic") or (getattr(story, "title", "") if story else "")
+            items = self.collector.collect_and_rank_news(target_count=20)
+            data_items = [vars(i) for i in items]
+            sources = [i.source_url for i in items if getattr(i, "source_url", "")]
+            return AgentResult(
+                success=bool(data_items),
+                data={
+                    "items": data_items,
+                    "sources": sources,
+                    "day_name": day_name,
+                    "topic": topic,
+                },
+                metadata={"video_type": "repurposing", "topic": topic},
+            )
+
         if video_type == "news":
             exclude = self.history.recent_news() if self.history else []
             n = self.config.video.news_headline_count
-            items = self.collector.collect_and_rank_news(target_count=max(n + 25, 60), exclude=exclude)
+            items = self.collector.collect_and_rank_news(
+                target_count=max(n + 25, 60), exclude=exclude
+            )
             data_items = [vars(i) for i in items]
             sources = [i.source_url for i in items]
             # The bulletin opens with today: date + parv, rashifal, then trading news
@@ -75,7 +93,9 @@ class ResearchManagerAgent(BaseAgent):
                 seed = await self._llm_fresh_topic(topic_category, used)
             topic = self.trend.discover_calendar_topic(day_name, used, seed_override=seed)
             if not topic.summary and self.config.general.strict_mode:
-                return AgentResult(success=False, errors=[f"No Wikipedia content for topic '{topic.title}'"])
+                return AgentResult(
+                    success=False, errors=[f"No Wikipedia content for topic '{topic.title}'"]
+                )
             data_items = [vars(topic)]
             sources = [topic.source_url] + list(topic.extra_sources)
 

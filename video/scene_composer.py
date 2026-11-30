@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import logging
 import random
+import re
 from pathlib import Path
 from typing import List, Optional, Tuple
 
@@ -23,6 +24,16 @@ W, H = 1080, 1920
 ZOOM_PAD = 1.12  # background is rendered 12% larger for zoompan headroom
 
 
+_SHORT_I_RE = re.compile(r"((?:[\u0915-\u0939]\u093c?\u094d)*[\u0915-\u0939]\u093c?)\u093f")
+
+
+def shape_devanagari(text: str) -> str:
+    """Reorder chhoti-i matra visually when libraqm/HarfBuzz is absent in Pillow."""
+    if not text or features.check("raqm"):
+        return text
+    return _SHORT_I_RE.sub("\u093f\\1", text)
+
+
 def font(size: int, weight: str = "ExtraBold") -> ImageFont.FreeTypeFont:
     path = FONT_DIR / f"Mukta-{weight}.ttf"
     kwargs = {}
@@ -35,7 +46,9 @@ def font(size: int, weight: str = "ExtraBold") -> ImageFont.FreeTypeFont:
         return ImageFont.load_default()
 
 
-def wrap_text(draw: ImageDraw.ImageDraw, text: str, fnt, max_width: int, max_lines: int = 3) -> List[str]:
+def wrap_text(
+    draw: ImageDraw.ImageDraw, text: str, fnt, max_width: int, max_lines: int = 3
+) -> List[str]:
     words = text.split()
     lines: List[str] = []
     cur = ""
@@ -73,12 +86,30 @@ class SceneComposer:
 
     # ------------------------------------------------------------------
     def compose_background(
-        self, image_path: Optional[str], out_path: str, seed: int = 0, card_text: str = ""
+        self,
+        image_path: Optional[str],
+        out_path: str,
+        seed: int = 0,
+        card_text: str = "",
+        crop_zoom: bool = False,
     ) -> str:
         bw, bh = int(W * ZOOM_PAD), int(H * ZOOM_PAD)
         box = ""
+        src = None
         if image_path and Path(image_path).exists():
-            src = Image.open(image_path).convert("RGB")
+            try:
+                with Image.open(image_path) as _im:
+                    src = _im.convert("RGB")
+            except Exception:
+                src = None
+        if src is not None:
+            if crop_zoom:
+                # Tight editorial close-up crop (wide -> punch-in angle variation)
+                cw = max(120, int(src.width * 0.68))
+                ch = max(120, int(src.height * 0.68))
+                left_c = (src.width - cw) // 2
+                top_c = max(0, int((src.height - ch) * 0.35))
+                src = src.crop((left_c, top_c, left_c + cw, min(src.height, top_c + ch)))
             # blurred cover fill
             scale = max(bw / src.width, bh / src.height)
             fill = src.resize((int(src.width * scale) + 1, int(src.height * scale) + 1))
@@ -94,8 +125,13 @@ class SceneComposer:
             fill = Image.blend(fill, Image.new("RGB", fill.size, (0, 0, 0)), 0.45)
             # sharp foreground: fill most of the frame if portrait-ish, else fit width
             ratio = src.width / src.height
-            fs = max(bw / src.width, bh / src.height) if ratio < 0.8 else bw * 1.0 / src.width
-            fg = src.resize((max(1, int(src.width * fs)), max(1, int(src.height * fs))), Image.LANCZOS)
+            if ratio < 0.8:
+                fs = max(bw / src.width, bh / src.height)
+            else:
+                fs = (bw * 1.0) / src.width
+            fg = src.resize(
+                (max(1, int(src.width * fs)), max(1, int(src.height * fs))), Image.LANCZOS
+            )
             if fg.height > bh:
                 top = (fg.height - bh) // 2
                 fg = fg.crop((0, top, fg.width, top + bh))
@@ -141,7 +177,9 @@ class SceneComposer:
             r = rnd.randint(120, 420)
             cx, cy = rnd.randint(0, bw), rnd.randint(int(bh * 0.25), int(bh * 0.8))
             d.ellipse(
-                [cx - r, cy - r, cx + r, cy + r], outline=self.primary + (60,), width=rnd.randint(3, 10)
+                [cx - r, cy - r, cx + r, cy + r],
+                outline=self.primary + (60,),
+                width=rnd.randint(3, 10),
             )
         for i in range(0, bw, 90):
             d.line([(i, 0), (i - bh // 3, bh)], fill=(255, 255, 255, 10), width=2)
@@ -229,6 +267,7 @@ class SceneComposer:
         self.compose_background(image_path, bg_path, seed=7)
         bg = Image.open(bg_path).convert("RGB")
         bw, bh = bg.size
+        Path(bg_path + ".box").unlink(missing_ok=True)
         bg = bg.crop(((bw - W) // 2, (bh - H) // 2, (bw - W) // 2 + W, (bh - H) // 2 + H))
         d = ImageDraw.Draw(bg)
         f = font(132)
@@ -249,7 +288,9 @@ class SceneComposer:
 # ---------------------------------------------------------------------------
 
 
-def compose_ticker(composer: SceneComposer, out_path: str, headlines: List[str], height: int = 84) -> str:
+def compose_ticker(
+    composer: "SceneComposer", out_path: str, headlines: List[str], height: int = 84
+) -> str:
     """Long scrolling news-ticker strip (RGBA) with all of today's headlines."""
     f = font(46, "Bold")
     sep = "   |   "
@@ -260,13 +301,13 @@ def compose_ticker(composer: SceneComposer, out_path: str, headlines: List[str],
     img = Image.new("RGBA", (tw, height), (12, 12, 18, 225))
     d = ImageDraw.Draw(img)
     d.rectangle([0, 0, tw, 4], fill=composer.primary + (255,))
-    d.text((20, 10), text, font=f, fill=(255, 255, 255, 255))
+    d.text((20, 10), shape_devanagari(text), font=f, fill=(255, 255, 255, 255))
     img.save(out_path, "PNG")
     return out_path
 
 
 def compose_frame(
-    composer: SceneComposer,
+    composer: "SceneComposer",
     out_path: str,
     badge: str,
     index: int,
@@ -316,11 +357,18 @@ def compose_frame(
             stroke_width=2,
             stroke_fill=(0, 0, 0, 180),
         )
-    if ticker_y and composer.channel_name:  # channel bug on the left of the ticker, like TV channels
+    if (
+        ticker_y and composer.channel_name
+    ):  # channel bug on the left of the ticker, like TV channels
         lf = font(40)
         lw = d.textlength(composer.channel_name, font=lf)
         d.polygon(
-            [(0, ticker_y - 8), (lw + 70, ticker_y - 8), (lw + 40, ticker_y + 92), (0, ticker_y + 92)],
+            [
+                (0, ticker_y - 8),
+                (lw + 70, ticker_y - 8),
+                (lw + 40, ticker_y + 92),
+                (0, ticker_y + 92),
+            ],
             fill=composer.primary + (255,),
         )
         d.text(
@@ -364,7 +412,7 @@ def compose_frame(
     return out_path
 
 
-def compose_chip(composer: SceneComposer, out_path: str, text: str, size: int = 78) -> str:
+def compose_chip(composer: "SceneComposer", out_path: str, text: str, size: int = 78) -> str:
     """Premium lower-third (RGBA, cropped): dark glass panel, accent bar + small 'BREAKING' tag, crisp white text.
     Readable on bright photos (editor review 2026-11-08: white boxes looked cheap, contrast was weak)."""
     f = font(size)
@@ -381,7 +429,9 @@ def compose_chip(composer: SceneComposer, out_path: str, text: str, size: int = 
     d = ImageDraw.Draw(img)
     top = tag_h - 6
     # soft shadow
-    d.rounded_rectangle([10, top + 14, width + 10, top + height + 14], radius=18, fill=(0, 0, 0, 110))
+    d.rounded_rectangle(
+        [10, top + 14, width + 10, top + height + 14], radius=18, fill=(0, 0, 0, 110)
+    )
     # glass panel with vertical gradient
     panel = Image.new("RGBA", (width, height))
     pd = ImageDraw.Draw(panel)
@@ -392,7 +442,11 @@ def compose_chip(composer: SceneComposer, out_path: str, text: str, size: int = 
     ImageDraw.Draw(mask).rounded_rectangle([0, 0, width - 1, height - 1], radius=18, fill=255)
     img.paste(panel, (0, top), mask)
     d.rounded_rectangle([0, top, 16, top + height], radius=6, fill=composer.primary + (255,))
-    d.line([(24, top + height - 3), (width - 24, top + height - 3)], fill=composer.primary + (200,), width=3)
+    d.line(
+        [(24, top + height - 3), (width - 24, top + height - 3)],
+        fill=composer.primary + (200,),
+        width=3,
+    )
     # tag
     d.rounded_rectangle([0, 0, tag_w, tag_h], radius=10, fill=composer.primary + (255,))
     d.text((20, 9), tag, font=tag_f, fill=(255, 255, 255, 255))
@@ -412,7 +466,7 @@ def compose_chip(composer: SceneComposer, out_path: str, text: str, size: int = 
 
 
 def compose_title_card(
-    composer: SceneComposer,
+    composer: "SceneComposer",
     out_path: str,
     big: str,
     small: str = "",
@@ -432,7 +486,9 @@ def compose_title_card(
     for i, ln in enumerate(lines):
         tw = d.textlength(ln, font=f)
         fill = composer.primary + (255,) if i == 0 else (255, 255, 255, 255)
-        d.text(((bw - tw) / 2, y), ln, font=f, fill=fill, stroke_width=6, stroke_fill=(0, 0, 0, 255))
+        d.text(
+            ((bw - tw) / 2, y), ln, font=f, fill=fill, stroke_width=6, stroke_fill=(0, 0, 0, 255)
+        )
         y += 180
     if small:
         sf = font(70, "Bold")
@@ -445,5 +501,6 @@ def compose_title_card(
             )
             d.text(((bw - tw) / 2, y + 28), ln, font=sf, fill=(10, 10, 10, 255))
             y += 120
+    Path(out_path + ".box").unlink(missing_ok=True)
     img.convert("RGB").save(out_path, "JPEG", quality=92)
     return out_path

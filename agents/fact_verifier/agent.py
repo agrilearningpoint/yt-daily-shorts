@@ -17,18 +17,37 @@ class FactVerifierAgent(BaseAgent):
         self.llm = llm
 
     async def execute(self, **kwargs: Any) -> AgentResult:
+        if kwargs.get("evidence_claims"):
+            claims = kwargs["evidence_claims"]
+            verified = [c for c in claims if getattr(c, "status", "") == "verified"]
+            return AgentResult(
+                success=True,
+                data={
+                    "verdict": "pass" if len(verified) == len(claims) else "warning",
+                    "verified_count": len(verified),
+                    "total_count": len(claims),
+                },
+                metadata={"mode": "evidence_claims"},
+            )
+
         script = copy.deepcopy(kwargs.get("script", {}) or {})
         research = kwargs.get("research_data", {}) or {}
         items = research.get("items", [])
         used = set(script.get("sources", []))
-        if len(items) > 10 and used:  # news: check only the stories actually used (keeps the prompt small)
+        if (
+            len(items) > 10 and used
+        ):  # news: check only the stories actually used (keeps the prompt small)
             picked = [i for i in items if i.get("source_url") in used]
             # stories that cite by number may not list URLs: never check against a truncated list
-            items = picked if len(picked) >= max(5, len(script.get("scenes", [])) // 2) else items[:70]
+            items = (
+                picked if len(picked) >= max(5, len(script.get("scenes", [])) // 2) else items[:70]
+            )
 
         if not script.get("sources"):
             return AgentResult(
-                success=False, data={"verdict": "fail", "script": script}, errors=["script has no sources"]
+                success=False,
+                data={"verdict": "fail", "script": script},
+                errors=["script has no sources"],
             )
         if self.llm is None:
             return AgentResult(success=False, errors=["No LLM configured for fact check"])
@@ -42,7 +61,9 @@ class FactVerifierAgent(BaseAgent):
                 items = [dict(i, evidence=ev.get(i.get("source_url", ""), "")) for i in items]
             except Exception as exc:
                 self.logger.warning("evidence fetch failed: %s", exc)
-        prompt = render_prompt("verification/fact_check.j2", {"script": script, "research_items": items})
+        prompt = render_prompt(
+            "verification/fact_check.j2", {"script": script, "research_items": items}
+        )
         try:
             result = await self.llm.generate_json(prompt)
         except Exception as exc:
@@ -69,8 +90,15 @@ class FactVerifierAgent(BaseAgent):
         if drop and script.get("video_type") == "news":
             from core.duration import MIN_NEWS_STORIES
 
-            keep = [s for s in script.get("scenes", []) if int(s.get("scene_number", 0)) not in drop]
-            if len(keep) >= MIN_NEWS_STORIES:
+            keep = [
+                s for s in script.get("scenes", []) if int(s.get("scene_number", 0)) not in drop
+            ]
+            min_req = (
+                MIN_NEWS_STORIES
+                if len(script.get("scenes", [])) >= MIN_NEWS_STORIES
+                else max(1, len(script.get("scenes", [])) - 3)
+            )
+            if len(keep) >= min_req:
                 self.logger.info("Dropping %d unsupported stories: %s", len(drop), sorted(drop))
                 script["scenes"] = keep
                 for n, s in enumerate(keep, 1):

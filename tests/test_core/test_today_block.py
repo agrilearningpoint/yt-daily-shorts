@@ -57,7 +57,11 @@ def test_today_block_is_parsed_first_and_kept_in_order():
                 "kind": "trading",
                 "on_screen_text": "बाज़ार",
                 "parts": [
-                    {"say": "सेंसेक्स 800 अंक चढ़कर बंद हुआ।", "visual": "stock screen", "search": "stock market"}
+                    {
+                        "say": "सेंसेक्स 800 अंक चढ़कर बंद हुआ।",
+                        "visual": "stock screen",
+                        "search": "stock market",
+                    }
                 ],
             },
         ],
@@ -87,37 +91,52 @@ def test_fallback_intro_always_has_the_date():
     from research.daily_context import build_intro
 
     facts = DayFacts(
-        date_hi="11 नवंबर 2026", weekday_hi="बुधवार", tithi="Shukla Paksha, Dwitiya", festivals=["Bhaiya Dooj"]
+        date_hi="11 नवंबर 2026",
+        weekday_hi="बुधवार",
+        tithi="Shukla Paksha, Dwitiya",
+        festivals=["Bhaiya Dooj"],
     )
-    out = asyncio.run(build_intro(None, facts, [], [{"title": "सेंसेक्स 800 अंक चढ़ा", "market_score": 3}]))
+    out = asyncio.run(
+        build_intro(None, facts, [], [{"title": "सेंसेक्स 800 अंक चढ़ा", "market_score": 3}])
+    )
     says = " ".join(p["say"] for b in out["beats"] for p in b["parts"])
     assert "11 नवंबर 2026" in says and "बुधवार" in says and "भैया दूज" in says
     assert out["beats"][-1]["kind"] == "trading" and "सेंसेक्स" in says
 
 
-def test_voice_speed_is_the_configured_1_2x():
-    assert WORDS_PER_SEC["news"] > 2.6  # 2.3 * 1.2
-    assert WORDS_PER_SEC["knowledge"] > 2.8  # 2.4 * 1.2
+def test_voice_speed_matches_the_configured_tts_rate():
+    """1.2x is the channel owner's setting; the estimator must use the same number as the voice.
+
+    These two used to disagree (VOICE_SPEED was 1.05 while tts.rate said +7%), so every length
+    decision was ~15% off and scripts were accepted that rendered far too long.
+    """
+    from core.configuration import TTSConfig
+    from core.duration import VOICE_SPEED
+
+    assert VOICE_SPEED == 1.2
+    assert 2.70 <= WORDS_PER_SEC["news"] <= 2.85  # 2.3 * 1.2 = 2.76
+    assert 2.80 <= WORDS_PER_SEC["knowledge"] <= 2.95  # 2.4 * 1.2 = 2.88
+    rate_pct = int(str(TTSConfig().rate).strip("%+"))
+    assert abs(rate_pct / 100 + 1 - VOICE_SPEED) < 0.05
 
 
-def test_news_duration_budget_counts_the_faster_voice():
-    """2.76 words/s at 1.2x: a 120 s bulletin needs more words than the old 2.3 estimate allowed."""
+def test_news_duration_budget_counts_the_configured_voice():
+    """2.76 words/s at 1.2x: the same rate the TTS actually speaks at."""
     from core.duration import estimate_seconds
 
     script = {
         "video_type": "news",
         "hook": "",
         "outro": "",
-        "scenes": [{"narration": " ".join(["शब्द"] * 300)}, {"narration": " ".join(["शब्द"] * 31)}],
+        "scenes": [{"narration": " ".join(["शब्द"] * 260)}, {"narration": " ".join(["शब्द"] * 30)}],
     }
     est = estimate_seconds(script)
-    assert 118 <= est <= 122  # 331 / 2.76
+    assert 102 <= est <= 108  # 290 / 2.76
 
 
 def test_visual_quality_is_reported_for_every_render():
-    import inspect
-
     from agents.video_producer.agent import VideoProducerAgent
+    import inspect
 
     src = inspect.getsource(VideoProducerAgent.execute)
     assert '"visual_match": fig' in src and "avg_match" in src

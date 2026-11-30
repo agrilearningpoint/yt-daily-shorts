@@ -62,11 +62,17 @@ class YouTubeOAuthManager:
         client = self._client_info()
         token.setdefault("client_id", client.get("client_id", ""))
         token.setdefault("client_secret", client.get("client_secret", ""))
-        token.setdefault("token_uri", client.get("token_uri", "https://oauth2.googleapis.com/token"))
+        token.setdefault(
+            "token_uri", client.get("token_uri", "https://oauth2.googleapis.com/token")
+        )
         try:
             creds = Credentials.from_authorized_user_info(token, token.get("scopes") or SCOPES)
             if not creds.valid and creds.refresh_token:
                 creds.refresh(Request())
+            if not creds.valid:
+                self.last_error = "OAuth credentials invalid and no refresh_token available"
+                logger.error(self.last_error)
+                return None
             return creds
         except Exception as exc:
             self.last_error = f"OAuth refresh failed: {exc}"

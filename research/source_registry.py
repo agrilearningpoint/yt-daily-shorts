@@ -300,7 +300,9 @@ class SourceRegistry:
     """Manages active verified source providers."""
 
     def __init__(self, sources: Optional[List[SourceDefinition]] = None):
-        self._sources: Dict[str, SourceDefinition] = {s.name: s for s in (sources or DEFAULT_TRUSTED_SOURCES)}
+        self._sources: Dict[str, SourceDefinition] = {
+            s.name: s for s in (sources or DEFAULT_TRUSTED_SOURCES)
+        }
 
     def get_all_sources(self) -> List[SourceDefinition]:
         return list(self._sources.values())

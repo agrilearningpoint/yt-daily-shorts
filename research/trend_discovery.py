@@ -232,10 +232,14 @@ class TrendDiscovery:
             page = next(iter(pages.values())) if pages else {}
             extract = (page.get("extract") or "").strip()
             if extract:
-                sentences = [s.strip() for s in extract.replace("\n", " ").split(". ") if len(s.strip()) > 20]
+                sentences = [
+                    s.strip() for s in extract.replace("\n", " ").split(". ") if len(s.strip()) > 20
+                ]
                 extra_sources, extra_text = [], ""
                 hi_title = ((page.get("langlinks") or [{}])[0] or {}).get("*", "")
-                if hi_title:  # Hindi Wikipedia article on the same topic = second source actually read
+                if (
+                    hi_title
+                ):  # Hindi Wikipedia article on the same topic = second source actually read
                     try:
                         hr = requests.get(
                             "https://hi.wikipedia.org/w/api.php",

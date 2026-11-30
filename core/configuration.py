@@ -94,76 +94,19 @@ class LLMConfig:
     def key_count(self) -> int:
         return sum(len(v) for v in self.key_pool().values())
 
-    def __post_init__(self) -> None:
-        """A bare LLMConfig() must still see the environment (that is what the wiring test asserts).
-
-        Each call fails over to the next key, so environment keys are collected into the pool.
-        """
-        aliases = {
-            "gemini": ("YT_GEMINI_API_KEY", "GEMINI_API_KEY"),
-            "groq": ("YT_GROQ_API_KEY", "GROQ_API_KEY"),
-            "mistral": ("YT_MISTRAL_API_KEY", "MISTRAL_API_KEY"),
-            "openrouter": ("YT_OPENROUTER_API_KEY", "OPENROUTER_API_KEY"),
-            "nvidia": ("YT_NVIDIA_API_KEY", "NVIDIA_API_KEY"),
-            "ollama": ("YT_OLLAMA_API_KEY", "OLLAMA_API_KEY"),
-        }
-        for provider, names in aliases.items():
-            if getattr(self, f"{provider}_api_key"):
-                continue
-            for name in names:
-                if os.environ.get(name):
-                    setattr(self, f"{provider}_api_key", os.environ[name])
-                    break
-        # Agnes has no dedicated YT_ variable in older setups: it mirrors the media key.
-        if not self.agnes_api_key:
-            self.agnes_api_key = os.environ.get("YT_AGNES_API_KEY") or os.environ.get("AGNES_API_KEY", "")
-        # YT_<PROVIDER>_API_KEYS_EXTRA (comma list) and YT_<PROVIDER>_API_KEY_2..9 (numbered)
-        for provider in ("gemini", "groq", "mistral", "openrouter", "nvidia", "agnes"):
-            bucket = list(self.extra_keys.get(provider) or [])
-            for raw in (os.environ.get(f"YT_{provider.upper()}_API_KEYS_EXTRA") or "").split(","):
-                if raw.strip() and raw.strip() not in bucket:
-                    bucket.append(raw.strip())
-            for n in range(2, 10):
-                raw = os.environ.get(f"YT_{provider.upper()}_API_KEY_{n}")
-                if raw and raw.strip() not in bucket:
-                    bucket.append(raw.strip())
-            if bucket:
-                self.extra_keys[provider] = bucket
-        # legacy numbered keys also used for gemini in older workflows
-        for n in range(2, 10):
-            raw = os.environ.get(f"GEMINI_API_KEY_{n}")
-            if raw and raw.strip() not in (self.extra_keys.get("gemini") or []):
-                self.extra_keys.setdefault("gemini", []).append(raw.strip())
-
     def has_any_key(self) -> bool:
-        """True if the provider has a usable key in EITHER the primary slot or the extra pool.
-
-        The old version only looked at the primary keys, so a provider configured purely with
-        YT_<PROVIDER>_API_KEYS_EXTRA was reported as having no credentials and every call
-        skipped it — capacity was silently ignored.
-        """
-        return any(v for v in self.key_pool().values())
-
-    def __contains__(self, provider: str) -> bool:
-        """`"agnes" in config.llm` -> is this provider part of the routing chain?
-
-        Membership is about capability/configuration (provider_order + keys()), not about a key
-        being present right now — the circuit breaker decides that at call time.
-        """
-        name = str(provider)
-        return name in self.provider_order or name in self.keys() or bool(self.extra_keys.get(name))
-
-    def __iter__(self):
-        return iter([p for p, v in self.key_pool().items() if v])
+        return any(v for v in self.keys().values())
 
 
 @dataclass
 class TTSConfig:
     provider: str = "edge-tts"
-    voice: str = "hi-IN-SwaraNeural"  # female anchor (news identity)
-    fallback_voice: str = "hi-IN-SwaraNeural"  # the only other Hindi edge voice is male
-    rate: str = "+8%"
-    pitch: str = "+0Hz"
+    voice: str = "hi-IN-SwaraNeural"
+    fallback_voice: str = "hi-IN-MadhurNeural"
+    news_voice: str = "hi-IN-SwaraNeural"
+    knowledge_voice: str = "hi-IN-MadhurNeural"
+    rate: str = "+20%"  # channel owner voice speed 1.2x — keep in sync with core.duration.VOICE_SPEED
+    pitch: str = "+1Hz"
     provider_order: List[str] = field(default_factory=lambda: ["gemini", "edge"])
     gemini_models: List[str] = field(
         default_factory=lambda: [
@@ -174,7 +117,7 @@ class TTSConfig:
     )
     gemini_voice: str = "auto"
     gemini_fallback_voice: str = "Charon"
-    news_style: str = "energetic, confident Hindi TV news anchor, fast crisp delivery"
+    news_style: str = "clear, confident Hindi TV news anchor, natural conversational pace"
     knowledge_style: str = "warm, curious Hindi storyteller, natural conversational pace"
 
 
@@ -183,22 +126,29 @@ class VideoConfig:
     width: int = 1080
     height: int = 1920
     fps: int = 30
-    target_duration: int = 52
-    min_duration: int = 25
-    max_duration: int = 59
-    news_max_duration: int = 140
-    news_target_duration: int = 120
-    news_national_count: int = 16
-    news_international_count: int = 4
+    target_duration: int = 56
+    min_duration: int = 15
+    max_duration: float = 59.5
+    news_max_duration: float = 59.5
+    news_target_duration: float = 56.0
+    news_national_count: int = 6
+    news_international_count: int = 2
     output_format: str = "mp4"
     quality: str = "high"
     background_music: bool = True
-    music_volume: float = 0.10
-    news_headline_count: int = 20
+    music_volume: float = 0.14
+    news_headline_count: int = 8
     show_headline_chips: bool = True
     burn_captions: bool = True  # word-synced Hindi captions (audit 2026-11-08)
     depth_motion: bool = True  # real news photos play with 3D depth motion (2026-11-10)
     sound_effects: bool = True
+    word_level_cuts: bool = False
+    word_cut_max_group_seconds: float = 1.2
+    word_cut_max_words_per_group: int = 3
+    word_cut_min_group_ms: float = 66.0
+    word_cut_min_confidence: float = 0.5
+    word_cut_glue_policy: str = "auto"
+    word_cut_longform_phrase_mode: bool = True
 
 
 @dataclass
@@ -238,8 +188,12 @@ class MediaConfig:
     hf_storage_private: bool = True
     agnes_api_key: str = ""
     agnes_model: str = "agnes-image-2.5-flash"
-    use_publisher_images: bool = True  # story's own RSS photo (owner chose real news photos, 2026-11-08)
-    use_news_photos: bool = True  # real photo of the same event from the latest news articles (Bing News)
+    use_publisher_images: bool = (
+        True  # story's own RSS photo (owner chose real news photos, 2026-11-08)
+    )
+    use_news_photos: bool = (
+        True  # real photo of the same event from the latest news articles (Bing News)
+    )
     cf_api_token: str = ""  # Cloudflare Workers AI (free FLUX images) - backup AI artist
     cf_account_id: str = ""
     vision_check: bool = True  # Gemini looks at stock/commons photos and rejects unrelated ones
@@ -291,6 +245,7 @@ class AppConfig:
     media: MediaConfig = field(default_factory=MediaConfig)
     seo: SEOConfig = field(default_factory=SEOConfig)
     editorial_calendar: EditorialCalendar = field(default_factory=EditorialCalendar)
+    profiles: Dict[str, Any] = field(default_factory=dict)
 
     def set_dry_run(self, value: bool) -> None:
         self.general.dry_run = value
@@ -330,6 +285,7 @@ _ENV_MAP: Dict[str, tuple] = {
     "YT_CLOUDFLARE_R2_SECRET_KEY": ("media", "r2_secret_key"),
     "YT_DRY_RUN": ("general", "dry_run"),
     "YT_STRICT_MODE": ("general", "strict_mode"),
+    "YT_ALLOW_MOCK": ("llm", "allow_mock"),
     "YT_DEBUG": ("general", "debug"),
     "YT_TIMEZONE": ("general", "timezone"),
     "YT_CHANNEL_NAME": ("general", "channel_name"),
@@ -362,7 +318,11 @@ def _sections(cfg: AppConfig) -> Dict[str, Any]:
 
 def _coerce(current: Any, value: Any) -> Any:
     if isinstance(current, bool):
-        return value if isinstance(value, bool) else str(value).strip().lower() in ("true", "1", "yes", "on")
+        return (
+            value
+            if isinstance(value, bool)
+            else str(value).strip().lower() in ("true", "1", "yes", "on")
+        )
     if isinstance(current, int) and not isinstance(current, bool):
         try:
             return int(value)
@@ -377,6 +337,8 @@ def _coerce(current: Any, value: Any) -> Any:
 
 
 def _apply_yaml(cfg: AppConfig, data: Dict[str, Any]) -> None:
+    if "profiles" in data and isinstance(data["profiles"], dict):
+        cfg.profiles = data["profiles"]
     sections = _sections(cfg)
     for section_key, section_data in data.items():
         target = sections.get(section_key)
@@ -445,7 +407,9 @@ def validate_config(cfg: AppConfig) -> List[str]:
             "YOUTUBE_TOKEN_JSON missing: uploads cannot happen. Run scripts/get_youtube_token.py once."
         )
     if not cfg.media.pexels_api_key and not cfg.media.pixabay_api_key:
-        warnings.append("No Pexels/Pixabay key: using Wikimedia/Openverse + designed cards for visuals.")
+        warnings.append(
+            "No Pexels/Pixabay key: using Wikimedia/Openverse + designed cards for visuals."
+        )
     return warnings
 
 

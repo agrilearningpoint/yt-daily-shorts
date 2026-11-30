@@ -91,7 +91,9 @@ class LongFormPipeline:
         writer = ScriptWriter(self.llm, words_per_chapter=max(280, int(minutes * 158 / chapters)))
         self.writer = writer
         # card(5s) per chapter, plus the 3s intro and 7s outro, are not narration
-        self.target_chapter_sec = max(30.0, (minutes * 60 - (CARD_SECONDS * chapters + 10)) / chapters)
+        self.target_chapter_sec = max(
+            30.0, (minutes * 60 - (CARD_SECONDS * chapters + 10)) / chapters
+        )
         script = await writer.build(topic, angle, minutes, chapters, self.out)
         title = script["title"]
         chs = script["chapters"]
@@ -101,8 +103,8 @@ class LongFormPipeline:
 
         tts = TTSEngine(
             provider_order=["edge"],
-            voice="hi-IN-SwaraNeural",
-            rate="+20%",
+            voice="hi-IN-MadhurNeural",
+            rate="+4%",
             fallback_voice="hi-IN-SwaraNeural",
         )
 
@@ -138,7 +140,9 @@ class LongFormPipeline:
         # so long-form runs finally count in the self-improvement loop
         from longform import seo as lseo
 
-        errs = [e for e in [result.get("upload_error")] + list(getattr(self, "run_errors", [])) if e]
+        errs = [
+            e for e in [result.get("upload_error")] + list(getattr(self, "run_errors", [])) if e
+        ]
         lseo.record_film(
             "longform",
             result["elapsed_min"],
@@ -153,7 +157,9 @@ class LongFormPipeline:
         return result
 
     # ---------------------------------------------------------------- one chapter
-    async def _chapter(self, idx: int, ch: Dict, total: int, tts, video_title: str) -> Optional[str]:
+    async def _chapter(
+        self, idx: int, ch: Dict, total: int, tts, video_title: str
+    ) -> Optional[str]:
         ch_dir = self.out / f"ch{idx + 1:02d}"
         ch_dir.mkdir(parents=True, exist_ok=True)
         final = ch_dir / f"chapter_{idx + 1:02d}.mp4"
@@ -168,14 +174,14 @@ class LongFormPipeline:
         if not (audio.exists() and audio.stat().st_size > 5000):
             segment = await tts.synthesize_segment(ch["narration"], str(audio))
             logger.info("ch%02d voice: %.1f s", idx + 1, segment.duration)
-        from video.tts import distribute_words, probe_duration
+        from video.tts import probe_duration, distribute_words
 
         dur = probe_duration(str(audio)) or 60.0
 
         # Length control on the real audio, not on the LLM's word count. Chapters that
         # come back short are rewritten longer and re-voiced (max 2 passes) so the film
         # lands inside the requested 20-25 minute window instead of drifting to 16.
-        for _attempt in range(2):
+        for attempt in range(2):
             target = getattr(self, "target_chapter_sec", 0) or 0
             if not target or dur >= target * 0.9 or not ch.get("narration"):
                 break
@@ -206,7 +212,10 @@ class LongFormPipeline:
             dur = probe_duration(str(audio)) or dur
             logger.info("ch%02d re-voiced: %.1f s", idx + 1, dur)
         dur = dur or 60.0
-        words = [{"word": w.word, "start": w.start, "end": w.end} for w in (segment.words if segment else [])]
+        words = [
+            {"word": w.word, "start": w.start, "end": w.end}
+            for w in (segment.words if segment else [])
+        ]
         if not words:
             words = [
                 {"word": w.word, "start": w.start, "end": w.end}
@@ -222,16 +231,24 @@ class LongFormPipeline:
         card = R.make_card(f"अध्याय {idx + 1} / {total}", ch["title"], ch_dir / "card.jpg")
         pieces.append(R.render_still(card, CARD_SECONDS, str(ch_dir / "p_card.mp4"), seed=idx))
 
+        from video.renderer import quantize_durations
+
+        raw_spans: List[float] = []
         for j, cue in enumerate(cues):
-            span = max(1.2, cue["end"] - cue["start"])
-            img = images[j % len(images)]
+            next_start = cues[j + 1]["start"] if j + 1 < len(cues) else max(dur, cue["end"])
+            raw_spans.append(max(0.25, next_start - cue["start"]))
+        q_spans = quantize_durations(raw_spans, fps=R.FPS) if raw_spans else []
+        for j, (cue, span) in enumerate(zip(cues, q_spans)):
+            img = images[j % len(images)] if images else card
             png = R.subtitle_png(cue["text"], ch_dir / f"sub_{j:03d}.png")
             pieces.append(
                 R.render_still(img, span, str(ch_dir / f"c_{j:03d}.mp4"), seed=idx + j, overlay=png)
             )
 
         silent = R.concat(pieces, str(ch_dir / "video_silent.mp4"), ch_dir)
-        out = R.mux_chapter(silent, str(audio), None, str(final), audio_delay_ms=int(CARD_SECONDS * 1000))
+        out = R.mux_chapter(
+            silent, str(audio), None, str(final), audio_delay_ms=int(CARD_SECONDS * 1000)
+        )
         R.build_srt(cues, ch_dir / "chapter.srt", offset=CARD_SECONDS)
         logger.info(
             "ch%02d done in %.1f min (%.1f s film, %d cues, %d images)",
@@ -295,7 +312,10 @@ class LongFormPipeline:
             local = snapshot_download(
                 repo_id=st.repo_id,
                 repo_type="dataset",
-                allow_patterns=[f"long/{self.video_id}/script.json", f"long/{self.video_id}/ch*.mp4"],
+                allow_patterns=[
+                    f"long/{self.video_id}/script.json",
+                    f"long/{self.video_id}/ch*.mp4",
+                ],
                 local_dir=str(self.work / "_ckpt"),
             )
             src = Path(local) / "long" / self.video_id
@@ -376,11 +396,12 @@ class LongFormPipeline:
         parts.append(str(tail_av))
 
         joined = R.concat(parts, str(self.work / "joined.mp4"), self.work, reencode=True)
-        self._merge_srt(chs)
         R.run(
-            [R.ff(), "-y", "-i", joined, "-c", "copy", "-movflags", "+faststart", str(film)], "finalise film"
+            [R.ff(), "-y", "-i", joined, "-c", "copy", "-movflags", "+faststart", str(film)],
+            "finalise film",
         )
         self._fill_start_times(chs, film)
+        self._merge_srt(chs)
         return str(film)
 
     def _merge_srt(self, chs: List[Dict]) -> None:
@@ -401,7 +422,7 @@ class LongFormPipeline:
                 except ValueError:
                     continue
 
-                def shift(ts: str, offset=offset) -> str:
+                def shift(ts: str) -> str:
                     h, m, rest = ts.split(":")
                     sec = float(rest.replace(",", "."))
                     total = int(h) * 3600 + int(m) * 60 + sec + offset
@@ -550,7 +571,9 @@ class LongFormPipeline:
             from youtube.uploader import YouTubeUploader
 
             yt = self.config.youtube
-            oauth = YouTubeOAuthManager(getattr(yt, "client_secret_json", ""), getattr(yt, "token_json", ""))
+            oauth = YouTubeOAuthManager(
+                getattr(yt, "client_secret_json", ""), getattr(yt, "token_json", "")
+            )
             up = YouTubeUploader(oauth, dry_run=self.config.general.dry_run, strict=False)
             res = up.upload_video(
                 video_path=film,
@@ -563,7 +586,9 @@ class LongFormPipeline:
                 language="hi",
                 thumbnail_path=thumb,
                 captions_path=(
-                    str(Path(film).parent / "film.srt") if (Path(film).parent / "film.srt").exists() else None
+                    str(Path(film).parent / "film.srt")
+                    if (Path(film).parent / "film.srt").exists()
+                    else None
                 ),
                 publishing_key=self._publishing_key(film),
                 force=force_upload,

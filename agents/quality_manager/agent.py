@@ -49,10 +49,19 @@ class QualityManagerAgent(BaseAgent):
             {"name": "hook_length", "passed": 3 <= len(hook.split()) <= 22},
             {"name": "duration_bounds", "passed": lo <= est <= hi},
             {"name": "scene_count", "passed": min_scenes <= len(scenes) <= max_scenes},
-            {"name": "hindi_script", "passed": len(re.findall(r"[\u0900-\u097F]", text)) > len(text) * 0.4},
-            {"name": "no_placeholders", "passed": not any(b.lower() in text.lower() for b in _BANNED)},
+            {
+                "name": "hindi_script",
+                "passed": len(re.findall(r"[\u0900-\u097F]", text)) > len(text) * 0.4,
+            },
+            {
+                "name": "no_placeholders",
+                "passed": not any(b.lower() in text.lower() for b in _BANNED),
+            },
             {"name": "has_sources", "passed": bool(script.get("sources"))},
-            {"name": "fact_check", "passed": verification.get("verdict") in ("pass", "fixed", "skipped")},
+            {
+                "name": "fact_check",
+                "passed": verification.get("verdict") in ("pass", "fixed", "skipped"),
+            },
         ]
         failed = [c["name"] for c in checks if not c["passed"]]
         approved = not failed
@@ -64,7 +73,9 @@ class QualityManagerAgent(BaseAgent):
                 "checks": checks,
                 "overall_score": round(1 - len(failed) / len(checks), 2),
             },
-            errors=[f"quality gate failed: {failed} (estimated {est:.0f}s, allowed {lo:.0f}-{hi:.0f}s)"]
+            errors=[
+                f"quality gate failed: {failed} (estimated {est:.0f}s, allowed {lo:.0f}-{hi:.0f}s)"
+            ]
             if failed
             else [],
         )

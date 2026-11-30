@@ -15,7 +15,7 @@ import json
 import logging
 import random
 import subprocess
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -33,7 +33,12 @@ STYLE_SPACE: Dict[str, List[Any]] = {
             "#FFD60A",
         ],  # BHARAT KI SOCH brand: red breaking + yellow highlight (fixed identity)
     ],
-    "cut_fx": [["punch"], ["whip"], ["flash"], ["punch", "whip"]],  # story changes only; parts are clean cuts
+    "cut_fx": [
+        ["punch"],
+        ["whip"],
+        ["flash"],
+        ["punch", "whip"],
+    ],  # story changes only; parts are clean cuts
     "motion": ["kenburns_in", "kenburns_mix", "parallax_pan", "slow_push"],
     "grade": ["news_crisp", "warm_film", "cool_studio", "punchy", "neutral"],
     "zoom": [1.10, 1.14, 1.18],
@@ -48,6 +53,10 @@ GRADES = {
     "cool_studio": "colorbalance=rs=-0.03:bs=0.05,eq=contrast=1.07:saturation=1.05",
     "punchy": "eq=contrast=1.15:saturation=1.25,unsharp=5:5:0.8",
     "neutral": "eq=contrast=1.03:saturation=1.04",
+    "broadcast_crisp": "eq=contrast=1.12:saturation=1.20:brightness=0.02,unsharp=5:5:0.8:5:5:0.4",
+    "vivid_news": "eq=contrast=1.15:saturation=1.25,unsharp=5:5:0.9",
+    "cinematic_warm": "colorbalance=rs=0.06:gs=0.02:bs=-0.04,eq=contrast=1.08:saturation=1.10",
+    "punchy_hdr": "eq=contrast=1.18:saturation=1.22:brightness=0.01,unsharp=7:7:1.0",
 }
 
 
@@ -68,14 +77,19 @@ def _save(mem: Dict[str, Any]) -> None:
 class EditorDirector:
     def __init__(self, gemini_key: str = "", models: Optional[List[str]] = None):
         self.key = gemini_key
-        self.models = models or ["gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash"]
+        self.models = models or [
+            "gemini-2.5-flash",
+            "gemini-2.5-flash-lite",
+            "gemini-3.5-flash",
+            "gemini-3.5-flash-lite",
+        ]
         self.mem = _load()
 
     # ------------------------------------------------------------------ plan
     def plan(self, video_type: str = "news") -> Dict[str, Any]:
         scores = self.mem.get("option_scores", {})
         last = (self.mem.get("runs") or [{}])[-1].get("recipe", {})
-        rng = random.Random(datetime.utcnow().strftime("%Y%m%d%H") + video_type)
+        rng = random.Random(datetime.now(timezone.utc).strftime("%Y%m%d%H") + video_type)
         recipe: Dict[str, Any] = {}
         for key, options in STYLE_SPACE.items():
             weights = []
@@ -97,19 +111,60 @@ class EditorDirector:
         return recipe
 
     @staticmethod
-    def theme(recipe: Dict[str, Any], base: Optional[dict] = None) -> dict:
-        t = dict(base or {})
-        acc, dark, hi = recipe["palette"]
+    def theme(recipe: Dict[str, Any], base: Any = None) -> dict:
+        if isinstance(base, dict):
+            t = dict(base)
+        else:
+            t = {"theme_name": str(base)} if base else {}
+        # If base already provides a clear brand/creative palette, preserve it
+        if isinstance(base, dict) and base.get("primary_color"):
+            acc = base.get("primary_color")
+            dark = base.get("background_color", "#0B0F1A")
+            hi = base.get("caption_highlight", "#FFD60A")
+        else:
+            palette = recipe.get("palette", ["#E50914", "#0B0F1A", "#FFD60A"])
+            if isinstance(palette, (list, tuple)) and len(palette) >= 3:
+                acc, dark, hi = palette[0], palette[1], palette[2]
+            elif isinstance(palette, (list, tuple)) and len(palette) > 0:
+                acc = palette[0]
+                dark = palette[1] if len(palette) > 1 else "#0B0F1A"
+                hi = "#FFD60A"
+            else:
+                acc, dark, hi = "#E50914", "#0B0F1A", "#FFD60A"
         t.update(
             {
                 "primary_color": acc,
                 "background_color": dark,
                 "secondary_color": dark,
                 "caption_highlight": hi,
-                "theme_name": f"editor-{acc}",
+                "theme_name": t.get("theme_name") or f"editor-{acc}",
             }
         )
         return t
+
+    def unify_creative_plan(
+        self,
+        creative_brief: Optional[Dict[str, Any]] = None,
+        vfx_plan: Optional[List[Dict[str, Any]]] = None,
+        motion_plan: Optional[List[Dict[str, Any]]] = None,
+        video_type: str = "news",
+    ) -> Dict[str, Any]:
+        """Harmonizes CreativeDirector, VFX, and Motion Graphics into a unified master recipe."""
+        recipe = self.plan(video_type)
+        if creative_brief:
+            if creative_brief.get("primary_color"):
+                recipe["palette"] = [
+                    creative_brief.get("primary_color", "#E50914"),
+                    creative_brief.get("background_color", "#0B0F1A"),
+                    creative_brief.get("caption_highlight", "#FFD60A"),
+                ]
+            if creative_brief.get("color_grade"):
+                recipe["grade"] = creative_brief.get("color_grade")
+
+        # Attach unified sub-plans
+        recipe["vfx_plan"] = vfx_plan or []
+        recipe["motion_plan"] = motion_plan or []
+        return recipe
 
     # ---------------------------------------------------------------- review
     def review(
@@ -198,12 +253,23 @@ class EditorDirector:
                     )
                     if r.status_code != 200:
                         continue
-                    txt = "".join(p.get("text", "") for p in r.json()["candidates"][0]["content"]["parts"])
+                    txt = "".join(
+                        p.get("text", "") for p in r.json()["candidates"][0]["content"]["parts"]
+                    )
                     data = json.loads(txt[txt.find("{") : txt.rfind("}") + 1])
+                    raw_score = data.get("score")
+                    try:
+                        sc = (
+                            max(1.0, min(10.0, float(raw_score))) if raw_score is not None else None
+                        )
+                    except (TypeError, ValueError):
+                        sc = None
                     result = {
-                        "score": float(data.get("score", 0)) or None,
-                        "notes": data.get("notes", [])[:3],
-                        "bad_tiles": [int(x) for x in (data.get("bad_tiles") or []) if str(x).isdigit()][:12],
+                        "score": sc,
+                        "notes": [str(n) for n in (data.get("notes") or [])][:3],
+                        "bad_tiles": [
+                            int(x) for x in (data.get("bad_tiles") or []) if str(x).isdigit()
+                        ][:12],
                     }
                     break
                 except Exception as exc:
@@ -218,7 +284,7 @@ class EditorDirector:
         clean = {k: v for k, v in recipe.items() if k in STYLE_SPACE}
         mem.setdefault("runs", []).append(
             {
-                "at": datetime.utcnow().isoformat(timespec="minutes"),
+                "at": datetime.now(timezone.utc).isoformat(timespec="minutes"),
                 "recipe": clean,
                 "score": result.get("score"),
             }

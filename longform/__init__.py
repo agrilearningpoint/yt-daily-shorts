@@ -10,4 +10,4 @@ Design goals
   and is skipped on the next run if already complete.
 """
 
-__all__ = ["media", "pipeline", "render", "script"]
+__all__ = ["script", "media", "render", "pipeline"]

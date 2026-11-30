@@ -81,7 +81,12 @@ class SEOManagerAgent(BaseAgent):
                 meta = await self.llm.generate_json(
                     render_prompt(
                         "seo/metadata.j2",
-                        {"script": script, "video_type": video_type, "date_en": date_en, "date_hi": date_hi},
+                        {
+                            "script": script,
+                            "video_type": video_type,
+                            "date_en": date_en,
+                            "date_hi": date_hi,
+                        },
                     ),
                     tier="quality",
                 )
@@ -91,13 +96,19 @@ class SEOManagerAgent(BaseAgent):
                 best = pick_best_title(cands)
                 if best:
                     title = best
-                l1 = str(meta.get("description_line1") or meta.get("description_hook") or "").strip()
+                l1 = str(
+                    meta.get("description_line1") or meta.get("description_hook") or ""
+                ).strip()
                 l2 = str(meta.get("description_line2") or "").strip()
                 if l1:
                     hook_line = l1 + ("\n" + l2 if l2 else "")
-                headlines = [str(h).strip() for h in (meta.get("headlines") or []) if str(h).strip()]
+                headlines = [
+                    str(h).strip() for h in (meta.get("headlines") or []) if str(h).strip()
+                ]
                 keywords_paragraph = str(meta.get("keywords_paragraph") or "").strip()
-                tags = [str(t).strip().lstrip("#") for t in (meta.get("tags") or []) if str(t).strip()]
+                tags = [
+                    str(t).strip().lstrip("#") for t in (meta.get("tags") or []) if str(t).strip()
+                ]
                 raw_hashtags = [str(h) for h in (meta.get("hashtags") or [])]
                 queries = [str(q) for q in (meta.get("search_queries") or [])]
                 self.logger.info(
@@ -132,7 +143,9 @@ class SEOManagerAgent(BaseAgent):
             max_length=self.config.seo.max_description_length,
         )
         date_tags = (
-            [f"{date_en} news", f"{date_hi} news", "aaj ki taza khabar"] if video_type == "news" else []
+            [f"{date_en} news", f"{date_hi} news", "aaj ki taza khabar"]
+            if video_type == "news"
+            else []
         )
         trimmed = build_tags(tags + date_tags + BASE_TAGS.get(video_type, []) + ["shorts", "hindi"])
         category = (

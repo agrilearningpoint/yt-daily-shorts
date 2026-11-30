@@ -1,6 +1,6 @@
 """Regression tests: news freshness, shared duration rule, duplicate-upload key."""
 
-from datetime import UTC, datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
 from core.duration import bounds, estimate_seconds, news_targets
@@ -10,8 +10,10 @@ from youtube.uploader import find_existing_upload, publish_key
 
 
 def _art(title, hours_ago, region="national"):
-    when = None if hours_ago is None else datetime.now(UTC) - timedelta(hours=hours_ago)
-    a = RawArticle(title, f"https://ex.com/{abs(hash(title))}", "summary text here", when, "Test", "hi")
+    when = None if hours_ago is None else datetime.now(timezone.utc) - timedelta(hours=hours_ago)
+    a = RawArticle(
+        title, f"https://ex.com/{abs(hash(title))}", "summary text here", when, "Test", "hi"
+    )
     a.region = region
     return a
 
@@ -35,26 +37,26 @@ def test_no_fallback_to_old_news(monkeypatch):
     monkeypatch.setattr(c, "_fetch_all", lambda: [_art("सिर्फ पुरानी खबर", 30)])
     try:
         c.collect_and_rank_news(target_count=5)
-        raise AssertionError("should refuse old news")
+        assert False, "should refuse old news"
     except RuntimeError:
         pass
 
 
 V = SimpleNamespace(
-    news_national_count=30,
-    news_international_count=6,
-    news_target_duration=120,
-    news_max_duration=135,
-    min_duration=25,
-    max_duration=58,
+    news_national_count=6,
+    news_international_count=2,
+    news_target_duration=56.0,
+    news_max_duration=59.5,
+    min_duration=15.0,
+    max_duration=59.5,
 )
 
 
 def test_targets_scale_down_with_few_fresh_stories():
-    items = [{"region": "national"}] * 14 + [{"region": "international"}] * 4
+    items = [{"region": "national"}] * 3 + [{"region": "international"}] * 1
     t = news_targets(V, items)
-    assert t["national"] == 12 and t["international"] == 3
-    assert 55 <= t["seconds"] < 120
+    assert t["national"] == 3 and t["international"] == 1
+    assert 15 <= t["seconds"] <= 59.5
 
 
 def test_duration_rule_is_shared():
@@ -64,15 +66,20 @@ def test_duration_rule_is_shared():
         "outro": "",
         "scenes": [{"narration": " ".join(["शब्द"] * 30)}],
     }
-    lo, _hi = bounds(V, "knowledge")
-    assert estimate_seconds(script) < lo  # a too-short knowledge script is caught by the same rule everywhere
+    lo, hi = bounds(V, "knowledge")
+    assert (
+        estimate_seconds(script) < lo
+    )  # a too-short knowledge script is caught by the same rule everywhere
 
 
 def test_publish_key_is_per_ist_day():
     ist = timezone(timedelta(hours=5, minutes=30))
     assert publish_key("news", datetime(2026, 11, 8, 5, 30, tzinfo=ist)) == "bks-news-20261108"
     # 23:30 UTC on Nov 7 is already Nov 8 in India
-    assert publish_key("news", datetime(2026, 11, 7, 23, 30, tzinfo=UTC)) == "bks-news-20261108"
+    assert (
+        publish_key("news", datetime(2026, 11, 7, 23, 30, tzinfo=timezone.utc))
+        == "bks-news-20261108"
+    )
 
 
 class _Exec:
@@ -86,13 +93,20 @@ class _Exec:
 class _FakeYT:
     def channels(self):
         return SimpleNamespace(
-            list=lambda **k: _Exec({"items": [{"contentDetails": {"relatedPlaylists": {"uploads": "UU1"}}}]})
+            list=lambda **k: _Exec(
+                {"items": [{"contentDetails": {"relatedPlaylists": {"uploads": "UU1"}}}]}
+            )
         )
 
     def playlistItems(self):
         return SimpleNamespace(
             list=lambda **k: _Exec(
-                {"items": [{"contentDetails": {"videoId": "a"}}, {"contentDetails": {"videoId": "b"}}]}
+                {
+                    "items": [
+                        {"contentDetails": {"videoId": "a"}},
+                        {"contentDetails": {"videoId": "b"}},
+                    ]
+                }
             )
         )
 
@@ -116,7 +130,6 @@ def test_duplicate_detected():
 
 def test_fact_check_drops_unsupported_stories(monkeypatch):
     import asyncio
-
     from agents.fact_verifier.agent import FactVerifierAgent
     from core.configuration import load_config
 
@@ -132,9 +145,15 @@ def test_fact_check_drops_unsupported_stories(monkeypatch):
     monkeypatch.setattr("research.article_text.fetch_many", lambda urls, workers=8: {})
     agent = FactVerifierAgent(load_config(), None, llm=FakeLLM())
     scenes = [
-        {"scene_number": i, "narration": f"खबर संख्या {i} का पूरा वाक्य", "parts": []} for i in range(1, 15)
+        {"scene_number": i, "narration": f"खबर संख्या {i} का पूरा वाक्य", "parts": []}
+        for i in range(1, 15)
     ]
-    script = {"video_type": "news", "hook": "आज की खबरें", "scenes": scenes, "sources": ["https://a.com"]}
+    script = {
+        "video_type": "news",
+        "hook": "आज की खबरें",
+        "scenes": scenes,
+        "sources": ["https://a.com"],
+    }
     res = asyncio.run(agent.execute(script=script, research_data={"items": []}))
     out = res.data["script"]["scenes"]
     assert res.success and len(out) == 13

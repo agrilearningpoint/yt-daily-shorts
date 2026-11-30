@@ -1,73 +1,132 @@
-"""A rendered file is not a publishable video. These tests are the difference."""
+"""Publish gate tests.
+
+The gate is the last thing between a broken render and the channel, so these tests focus on the
+property that actually matters: **missing evidence is a failure**, not a pass.
+"""
 
 from __future__ import annotations
 
-from core.publish_gate import evaluate
+import json
+
+import pytest
+
+from core.publish_gate import THRESHOLDS, Check, GateBlocked, PublishGate, QualityReport
 
 
-def good_production(**over):
-    p = {
-        "video_path": "output/vid/final_short.mp4",
-        "duration": 103.0,
-        "render_qa": {"black_s": 0.0, "silence_s": 0.4},
-        "editor_review": {"score": 7.5},
-        "visual_match": {"avg_match": 0.58, "no_picture_parts": 0},
-        "visual_ownership": [],
-        "ownership_problems": [],
-        "voice_provider": "edge:hi-IN-SwaraNeural",
+def _timeline(n=3, visual=True):
+    return {
+        "segments": [
+            {
+                "segment_id": f"seg_{i}",
+                "text": f"line {i}",
+                "visual_path": f"/tmp/img{i}.jpg" if visual else "",
+                "audio_path": "/tmp/voice.mp3",
+            }
+            for i in range(n)
+        ]
     }
-    p.update(over)
-    return p
 
 
-def test_a_clean_production_passes():
-    v = evaluate(good_production())
-    assert v.ok and v.score >= 90
+def _passing_qa(n=3):
+    return {
+        "approved": True,
+        "average_semantic_score": 0.62,
+        "segment_count": n,
+        "scored_segments": n,
+        "max_black_duration": 0.2,
+        "max_silence_duration": 0.4,
+    }
 
 
-def test_unrelated_visuals_block_publication():
-    """The gold-photo-under-an-RBI-line case."""
-    v = evaluate(good_production(visual_match={"avg_match": 0.11, "no_picture_parts": 0}))
-    assert not v.ok and "visual_match" in [c.name for c in v.critical_failures]
+def test_blocks_when_nothing_can_be_verified(tmp_path):
+    gate = PublishGate()
+    with pytest.raises(GateBlocked) as exc:
+        gate.run("vid", video_path="", output_dir=tmp_path)
+    reasons = " ".join(exc.value.reasons)
+    assert "video_file" in reasons
+    assert "visual_match" in reasons  # no measured score == blocked
 
 
-def test_unmeasured_visuals_are_a_failure_not_a_pass():
-    v = evaluate(good_production(visual_match={}))
-    assert not v.ok
-    names = [c.name for c in v.critical_failures]
-    assert "visuals_measured" in names
+def test_report_is_written_even_when_blocked(tmp_path):
+    gate = PublishGate()
+    with pytest.raises(GateBlocked):
+        gate.run("vid_blocked", video_path="", output_dir=tmp_path)
+    report = json.loads((tmp_path / "quality_report.json").read_text(encoding="utf-8"))
+    assert report["verdict"] == "BLOCKED"
+    assert report["approved"] is False
+    assert report["blocking_reasons"]
+    assert report["thresholds"]["min_visual_match"] == THRESHOLDS["min_visual_match"]
 
 
-def test_black_frames_and_dead_air_block_publication():
-    v = evaluate(good_production(render_qa={"black_s": 6.0, "silence_s": 5.0}))
-    names = [c.name for c in v.critical_failures]
-    assert "no_dead_black_frames" in names and "no_dead_air" in names
+def test_visual_match_below_threshold_blocks(tmp_path):
+    report = QualityReport(video_id="v")
+    gate = PublishGate()
+    qa = _passing_qa()
+    qa["average_semantic_score"] = 0.10
+    gate.check_visual_match(report, qa)
+    assert not report.approved
+    assert any(c.name == "visual_match_score" for c in report.blocking)
 
 
-def test_missing_story_picture_blocks_even_with_a_high_score():
-    v = evaluate(good_production(ownership_problems=["story_003 has no picture"]))
-    assert not v.ok
-    assert "visual_ownership" in [c.name for c in v.critical_failures]
+def test_unscored_beats_block_even_with_a_good_average(tmp_path):
+    """A 0.9 average over 1 of 20 beats is not evidence about the other 19."""
+    report = QualityReport(video_id="v")
+    PublishGate().check_visual_match(
+        report,
+        {"average_semantic_score": 0.9, "segment_count": 20, "scored_segments": 2},
+    )
+    assert not report.approved
+    assert [c.name for c in report.blocking] == ["visual_match_coverage"]
 
 
-def test_editor_review_that_never_ran_blocks():
-    v = evaluate(good_production(editor_review={}))
-    assert not v.ok and "editor_review_ran" in [c.name for c in v.critical_failures]
+def test_story_without_a_picture_blocks(tmp_path):
+    report = QualityReport(video_id="v")
+    PublishGate().check_story_slides(report, _timeline(4, visual=False), {})
+    assert not report.approved
 
 
-def test_low_editor_score_warns_but_does_not_alone_block():
-    v = evaluate(good_production(editor_review={"score": 4.0}))
-    assert v.ok  # not critical by itself…
-    assert "editor_score" in [c.name for c in v.warnings]  # …but always reported
+def test_missing_timeline_is_a_failure_not_a_skip(tmp_path):
+    report = QualityReport(video_id="v")
+    PublishGate().check_story_slides(report, None, {})
+    assert not report.approved
 
 
-def test_duration_outside_shorts_window_blocks():
-    assert not evaluate(good_production(duration=200.0)).ok
-    assert not evaluate(good_production(duration=4.0)).ok
+def test_black_and_silence_over_limit_block():
+    report = QualityReport(video_id="v")
+    PublishGate().check_black_and_silence(
+        report, "", {"max_black_duration": 4.0, "max_silence_duration": 0.1}
+    )
+    names = [c.name for c in report.blocking]
+    assert "black_frames" in names
+    assert "silence" not in names
 
 
-def test_empty_story_slide_blocks_publication():
-    """A story line that rendered as a text card instead of a picture is an empty slide."""
-    v = evaluate(good_production(card_only_parts=[{"say": "सेंसेक्स 800 अंक चढ़ा", "visual": "stock screen"}]))
-    assert not v.ok
-    assert "no_empty_story_slides" in [c.name for c in v.critical_failures]
+def test_editorial_score_is_a_warning_not_a_block():
+    report = QualityReport(video_id="v")
+    PublishGate().check_editorial(report, {"score": 4.0})
+    assert report.approved  # approved, because the hard checks decide publication
+    assert [c.name for c in report.warnings] == ["editorial_score"]
+    assert report.verdict() == "APPROVED_WITH_WARNINGS"
+
+
+def test_voice_and_captions_are_checked_not_assumed(tmp_path):
+    report = QualityReport(video_id="v")
+    gate = PublishGate()
+    gate.check_voice(report, {}, None)
+    gate.check_captions(report, {})
+    assert not report.approved  # no voice
+    assert [c.name for c in report.warnings] == ["captions"]
+
+
+def test_check_dataclass_reports_status():
+    assert Check(name="x", passed=True).status == "pass"
+    assert Check(name="x", passed=False).status == "block"
+    assert Check(name="x", passed=False, critical=False).status == "warn"
+
+
+def test_dry_run_and_live_share_the_same_gate(tmp_path):
+    """The gate must not have a dry-run bypass: a dry run that skips QA proves nothing."""
+    import inspect
+
+    source = inspect.getsource(PublishGate.run)
+    assert "dry_run" not in source

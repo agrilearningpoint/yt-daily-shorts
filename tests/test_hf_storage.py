@@ -150,9 +150,7 @@ def test_image_402_marks_credits_dead_but_keeps_free_backends(monkeypatch):
 
 def test_image_space_failure_falls_through_to_pollinations(monkeypatch):
     import pathlib
-
     from PIL import Image
-
     from video.image_generator import AIImageGenerator
 
     gen = AIImageGenerator("hf_dummy")
@@ -177,9 +175,7 @@ def test_image_space_failure_falls_through_to_pollinations(monkeypatch):
 
 def test_image_normalise_converts_webp_to_jpeg():
     import pathlib
-
     from PIL import Image
-
     from video.image_generator import AIImageGenerator
 
     src = pathlib.Path("/tmp/_n.webp")

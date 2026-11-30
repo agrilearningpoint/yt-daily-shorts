@@ -111,7 +111,9 @@ async def build_metadata(
         logger.warning("SEO generation failed (%s) — shipping the deterministic metadata", exc)
         return base
 
-    titles = [str(t).strip() for t in (meta.get("titles") or meta.get("title") or []) if str(t).strip()]
+    titles = [
+        str(t).strip() for t in (meta.get("titles") or meta.get("title") or []) if str(t).strip()
+    ]
     if isinstance(meta.get("title"), str) and meta["title"].strip():
         titles.append(meta["title"].strip())
     best = ""
@@ -128,7 +130,10 @@ async def build_metadata(
     if best:
         out["title"] = best[:95]
     if len(desc) >= 200:
-        out["description"] = (desc + "\n\n⏱ अध्याय\n" + "\n".join(stamps))[:4900]
+        if "⏱ अध्याय" in desc:
+            out["description"] = desc[:4900]
+        else:
+            out["description"] = (desc + "\n\n⏱ अध्याय\n" + "\n".join(stamps))[:4900]
     if tags:
         merged = tags[:15]
         for t in DEFAULT_TAGS:
@@ -139,12 +144,17 @@ async def build_metadata(
         out["tags"] = merged[:15]
     out["seo"] = "llm"
     logger.info(
-        "SEO: title=%r tags=%d desc=%d chars", out["title"], len(out["tags"]), len(out["description"])
+        "SEO: title=%r tags=%d desc=%d chars",
+        out["title"],
+        len(out["tags"]),
+        len(out["description"]),
     )
     return out
 
 
-def record_film(kind: str, minutes: float, ok: bool, errors: List[str] | None = None, **extra: Any) -> None:
+def record_film(
+    kind: str, minutes: float, ok: bool, errors: List[str] | None = None, **extra: Any
+) -> None:
     """One metrics line per film so the error analyst can see long-form runs."""
     try:
         record_run(kind, minutes, ok, errors or [], extra=extra or None)

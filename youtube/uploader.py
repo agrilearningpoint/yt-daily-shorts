@@ -18,6 +18,27 @@ class UploadError(RuntimeError):
     pass
 
 
+def _trim_tags(
+    tags: Optional[List[str]], publishing_key: str = "", max_chars: int = 480
+) -> List[str]:
+    """Keep tags under YouTube's 500-char API budget while always preserving publishing_key."""
+    cleaned: List[str] = []
+    seen: set = set()
+    ordered = ([publishing_key] if publishing_key else []) + list(tags or [])
+    total = 0
+    for raw in ordered:
+        t = str(raw or "").replace("<", "").replace(">", "").strip()
+        if not t or t in seen:
+            continue
+        cost = len(t) + (3 if "," in t or " " in t else 1)
+        if total + cost > max_chars and t != publishing_key:
+            continue
+        seen.add(t)
+        cleaned.append(t)
+        total += cost
+    return cleaned
+
+
 def publish_key(video_type: str, when=None) -> str:
     """One upload per video type per IST day, e.g. 'bks-news-20261108' (stored as a video tag)."""
     import datetime as _dt
@@ -34,7 +55,11 @@ def find_existing_upload(youtube, key: str, scan: int = 20) -> Optional[str]:
     if not items:
         return None
     uploads = items[0]["contentDetails"]["relatedPlaylists"]["uploads"]
-    pl = youtube.playlistItems().list(part="contentDetails", playlistId=uploads, maxResults=scan).execute()
+    pl = (
+        youtube.playlistItems()
+        .list(part="contentDetails", playlistId=uploads, maxResults=scan)
+        .execute()
+    )
     ids = [i["contentDetails"]["videoId"] for i in pl.get("items", [])]
     if not ids:
         return None
@@ -46,7 +71,9 @@ def find_existing_upload(youtube, key: str, scan: int = 20) -> Optional[str]:
 
 
 class YouTubeUploader:
-    def __init__(self, oauth_manager: YouTubeOAuthManager, dry_run: bool = True, strict: bool = False):
+    def __init__(
+        self, oauth_manager: YouTubeOAuthManager, dry_run: bool = True, strict: bool = False
+    ):
         self.oauth_manager = oauth_manager
         self.dry_run = dry_run
         self.strict = strict
@@ -89,16 +116,20 @@ class YouTubeUploader:
         from googleapiclient.http import MediaFileUpload
 
         youtube = build("youtube", "v3", credentials=creds, cache_discovery=False)
+        tags = _trim_tags(tags, publishing_key)
         if publishing_key:
-            tags = list(tags or []) + [publishing_key]
             if not force:
                 try:
                     existing = find_existing_upload(youtube, publishing_key)
                 except Exception as exc:
-                    raise UploadError(f"duplicate check failed, not uploading blind: {exc}") from exc
+                    raise UploadError(
+                        f"duplicate check failed, not uploading blind: {exc}"
+                    ) from exc
                 if existing:
                     logger.warning(
-                        "Already uploaded today (%s): %s - skipping duplicate", publishing_key, existing
+                        "Already uploaded today (%s): %s - skipping duplicate",
+                        publishing_key,
+                        existing,
                     )
                     return {
                         "id": existing,
@@ -121,7 +152,9 @@ class YouTubeUploader:
                 "containsSyntheticMedia": bool(contains_synthetic_media),
             },
         }
-        media = MediaFileUpload(video_path, chunksize=8 * 1024 * 1024, resumable=True, mimetype="video/mp4")
+        media = MediaFileUpload(
+            video_path, chunksize=8 * 1024 * 1024, resumable=True, mimetype="video/mp4"
+        )
         request = youtube.videos().insert(part="snippet,status", body=body, media_body=media)
 
         response = None
@@ -167,7 +200,9 @@ class YouTubeUploader:
             except Exception as exc:  # Shorts/unverified channels often can't set thumbnails
                 extras["thumbnail"] = f"not set: {str(exc)[:100]}"
                 logger.info("Thumbnail not set (non-fatal): %s", str(exc)[:160])
-        extras.update(finish_upload(youtube, video_id, captions_path, playlist_title, comment, language))
+        extras.update(
+            finish_upload(youtube, video_id, captions_path, playlist_title, comment, language)
+        )
         logger.info("Post-upload: %s", extras)
 
         upload_status = (response.get("status") or {}).get("uploadStatus", "")
@@ -197,7 +232,12 @@ def finish_upload(
             youtube.captions().insert(
                 part="snippet",
                 body={
-                    "snippet": {"videoId": video_id, "language": language, "name": "हिन्दी", "isDraft": False}
+                    "snippet": {
+                        "videoId": video_id,
+                        "language": language,
+                        "name": "हिन्दी",
+                        "isDraft": False,
+                    }
                 },
                 media_body=MediaFileUpload(captions_path, mimetype="application/octet-stream"),
             ).execute()
@@ -261,7 +301,9 @@ def _verify_after_failure(youtube, key: str) -> Optional[str]:
         time.sleep(20)
         found = find_existing_upload(youtube, key)
         if found:
-            logger.warning("Upload errored but video %s exists on the channel - treating as uploaded", found)
+            logger.warning(
+                "Upload errored but video %s exists on the channel - treating as uploaded", found
+            )
         return found
     except Exception:
         return None

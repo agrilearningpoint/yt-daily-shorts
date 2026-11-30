@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import itertools
 from pathlib import Path
 
 import pytest
@@ -70,7 +69,7 @@ def test_sentence_cues_follow_word_timings():
 
     words = [
         {"word": w, "start": i * 0.5, "end": i * 0.5 + 0.4}
-        for i, w in enumerate(["एक", "दो", "तीन", "चार", "पांच", "छह"])
+        for i, w in enumerate("एक दो तीन चार पांच छह".split())
     ]
     cues = sentence_cues(["एक दो तीन। चार पांच छह।"], words, 3.0)
     assert len(cues) == 2
@@ -92,13 +91,12 @@ def test_plan_slices_covers_the_timeline_monotonically():
     spans = plan_slices(cues, 6, 5.0, 40.0)
     assert len(spans) == 6
     assert all(b > a for a, b in spans)
-    for (_, prev_end), (next_start, _) in itertools.pairwise(spans):
+    for (_, prev_end), (next_start, _) in zip(spans, spans[1:]):
         assert next_start == pytest.approx(prev_end, abs=0.01)
 
 
 def test_subtitle_png_renders_devanagari(tmp_path):
     from PIL import Image
-
     from longform.render import subtitle_png
 
     p = subtitle_png("मोहनजोदड़ो में विशाल स्नानागार मिला।", tmp_path / "s.png")
@@ -160,7 +158,6 @@ def test_healthcheck_reports_missing_state(tmp_path):
 
 def test_error_analyst_agent_runs_without_state(tmp_path, monkeypatch):
     import asyncio
-
     import core.self_improve as si
     from agents.error_analyst import ErrorAnalystAgent
 
@@ -317,7 +314,9 @@ def test_target_chapter_seconds_fills_the_requested_window(tmp_path):
 
     pipe = P.LongFormPipeline(_Cfg(), llm=object())
     minutes, chapters = 22, 9
-    pipe.target_chapter_sec = max(30.0, (minutes * 60 - (P.CARD_SECONDS * chapters + 10)) / chapters)
+    pipe.target_chapter_sec = max(
+        30.0, (minutes * 60 - (P.CARD_SECONDS * chapters + 10)) / chapters
+    )
     film_seconds = pipe.target_chapter_sec * chapters + P.CARD_SECONDS * chapters + 10
     assert 20 * 60 < film_seconds <= 25 * 60
 
@@ -387,7 +386,9 @@ async def test_seo_metadata_uses_the_llm_and_keeps_chapter_stamps():
                 "tags": ["हिंदू धर्म", "hinduism history"],
             }
 
-    meta = await build_metadata(FakeLLM(), "सनातन", [{"title": "अध्याय 1"}], ["00:00  अध्याय 1"], 1320.0)
+    meta = await build_metadata(
+        FakeLLM(), "सनातन", [{"title": "अध्याय 1"}], ["00:00  अध्याय 1"], 1320.0
+    )
     assert meta["seo"] == "llm"
     assert "हिंदू धर्म" in meta["title"]
     assert "00:00  अध्याय 1" in meta["description"]

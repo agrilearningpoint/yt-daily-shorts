@@ -10,7 +10,7 @@ from __future__ import annotations
 import argparse
 import os
 import sys
-from datetime import UTC, datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -54,19 +54,25 @@ def llm_alive() -> list:
     key = os.getenv("YT_GEMINI_API_KEY", "")
     if key:
         r = requests.get(
-            "https://generativelanguage.googleapis.com/v1beta/models", params={"key": key}, timeout=20
+            "https://generativelanguage.googleapis.com/v1beta/models",
+            params={"key": key},
+            timeout=20,
         )
         out.append(("Gemini", r.ok))
     key = os.getenv("YT_GROQ_API_KEY", "")
     if key:
         r = requests.get(
-            "https://api.groq.com/openai/v1/models", headers={"Authorization": f"Bearer {key}"}, timeout=20
+            "https://api.groq.com/openai/v1/models",
+            headers={"Authorization": f"Bearer {key}"},
+            timeout=20,
         )
         out.append(("Groq", r.ok))
     key = os.getenv("YT_OPENROUTER_API_KEY", "")
     if key:
         r = requests.get(
-            "https://openrouter.ai/api/v1/key", headers={"Authorization": f"Bearer {key}"}, timeout=20
+            "https://openrouter.ai/api/v1/key",
+            headers={"Authorization": f"Bearer {key}"},
+            timeout=20,
         )
         out.append(("OpenRouter", r.ok))
     return out
@@ -103,12 +109,14 @@ def weekly() -> int:
     ch = yt.channels().list(part="contentDetails,statistics", mine=True).execute()["items"][0]
     uploads = ch["contentDetails"]["relatedPlaylists"]["uploads"]
     pl = yt.playlistItems().list(part="contentDetails", playlistId=uploads, maxResults=15).execute()
-    since = datetime.now(UTC) - timedelta(days=7)
+    since = datetime.now(timezone.utc) - timedelta(days=7)
     ids = [
         i["contentDetails"]["videoId"]
         for i in pl.get("items", [])
         if datetime.fromisoformat(
-            i["contentDetails"].get("videoPublishedAt", "1970-01-01T00:00:00Z").replace("Z", "+00:00")
+            i["contentDetails"]
+            .get("videoPublishedAt", "1970-01-01T00:00:00Z")
+            .replace("Z", "+00:00")
         )
         >= since
     ]
@@ -133,7 +141,7 @@ def weekly() -> int:
     subs = ch.get("statistics", {}).get("subscriberCount", "?")
     text = [
         "📊 BHARAT KI SOCH weekly report",
-        f"{len(rows)} videos | {tv} views | {tl} likes | {tc} comments | {subs} subscribers",
+        f"{len(rows)} videos | {tv} views | {tl} likes | {tc} comments | " f"{subs} subscribers",
         f"🏆 Best: {rows[0][3]} ({rows[0][0]} views) https://youtube.com/shorts/{rows[0][4]}",
         f"🔻 Lowest: {rows[-1][3]} ({rows[-1][0]} views)",
     ]

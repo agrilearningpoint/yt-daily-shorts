@@ -20,7 +20,7 @@ class TelegramReportBuilder:
         completed_videos: List[Dict[str, Any]],
         failed_count: int = 0,
         dry_run: bool = False,
-        failures: List[str] | None = None,
+        failures: List[str] = None,
         insights: str = "",
     ) -> str:
         mode = "🧪 <b>DRY-RUN</b> (upload skipped)" if dry_run else "🚀 <b>LIVE</b>"
@@ -29,7 +29,9 @@ class TelegramReportBuilder:
             out.append("ℹ️ No video jobs executed.")
             return "\n".join(out)
         for i, v in enumerate(completed_videos, 1):
-            out.append(f"<b>{i}. [{esc(str(v.get('video_type', '')).upper())}]</b> {esc(v.get('title', ''))}")
+            out.append(
+                f"<b>{i}. [{esc(str(v.get('video_type', '')).upper())}]</b> {esc(v.get('title', ''))}"
+            )
             out.append(
                 f"⏱ {float(v.get('duration', 0) or 0):.1f}s | 📰 {v.get('items', 0)} items | 🖼 {v.get('images', 0)} photos"
             )

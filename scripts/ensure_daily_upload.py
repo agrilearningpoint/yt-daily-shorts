@@ -7,9 +7,9 @@ Run with shell credentials provider github-pat. Prints one status line:
   FAILED_DISPATCH ... could not start a run
 """
 
-import contextlib
 import datetime as dt
 import json
+import os
 import re
 import sys
 import urllib.request
@@ -19,8 +19,18 @@ API = f"https://api.github.com/repos/{REPO}"
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 
 
+def _gh_headers(extra=None):
+    h = {"Accept": "application/vnd.github+json"}
+    tok = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN") or ""
+    if tok:
+        h["Authorization"] = f"Bearer {tok.strip()}"
+    if extra:
+        h.update(extra)
+    return h
+
+
 def get(url, raw=False):
-    req = urllib.request.Request(url, headers={"Accept": "application/vnd.github+json"})
+    req = urllib.request.Request(url, headers=_gh_headers())
     with urllib.request.urlopen(req, timeout=60) as r:
         data = r.read()
     return data if raw else json.loads(data)
@@ -30,8 +40,10 @@ def run_log(run_id):
     jobs = get(f"{API}/actions/runs/{run_id}/jobs")["jobs"]
     out = ""
     for j in jobs:
-        with contextlib.suppress(Exception):
+        try:
             out += get(f"{API}/actions/jobs/{j['id']}/logs", raw=True).decode("utf-8", "ignore")
+        except Exception:
+            pass
     return out
 
 
@@ -39,7 +51,9 @@ def main():
     today = dt.datetime.now(IST).date()
     runs = get(f"{API}/actions/workflows/daily_shorts.yml/runs?per_page=15")["workflow_runs"]
     for r in runs:
-        created = dt.datetime.fromisoformat(r["created_at"].replace("Z", "+00:00")).astimezone(IST).date()
+        created = (
+            dt.datetime.fromisoformat(r["created_at"].replace("Z", "+00:00")).astimezone(IST).date()
+        )
         if created != today or (r.get("display_title") or "").startswith("dry-run"):
             continue
         if r["status"] != "completed":
@@ -47,19 +61,21 @@ def main():
             return
         if r["conclusion"] == "success":
             log = run_log(r["id"])
-            m = re.search(r"done: (https://youtube\.com/shorts/\S+)", log)
+            m = re.search(r"done: (https://(?:youtu\.be|youtube\.com/shorts)/\S+)", log)
             if m:
                 print(f"DONE {m.group(1)}")
                 return
             if re.search(r"already uploaded|duplicate", log, re.I):
                 print("DONE (duplicate guard: today's video already on channel)")
                 return
-    body = json.dumps({"ref": "main", "inputs": {"video_type": "news", "dry_run": "false"}}).encode()
+    body = json.dumps(
+        {"ref": "main", "inputs": {"video_type": "news", "dry_run": "false"}}
+    ).encode()
     req = urllib.request.Request(
         f"{API}/actions/workflows/daily_shorts.yml/dispatches",
         data=body,
         method="POST",
-        headers={"Accept": "application/vnd.github+json", "Content-Type": "application/json"},
+        headers=_gh_headers({"Content-Type": "application/json"}),
     )
     try:
         with urllib.request.urlopen(req, timeout=60) as r:

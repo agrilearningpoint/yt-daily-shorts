@@ -50,7 +50,9 @@ DEFAULT_SPACES: List[str] = [
     "black-forest-labs/FLUX.1-dev",
 ]
 
-_PROMPT_SUFFIX = ", vertical 9:16 composition, photorealistic, no text, no letters, no watermark, no logos"
+_PROMPT_SUFFIX = (
+    ", vertical 9:16 composition, photorealistic, no text, no letters, no watermark, no logos"
+)
 
 _SPACE_API = "/infer"
 
@@ -98,12 +100,17 @@ class AIImageGenerator:
             from gradio_client import Client  # optional dependency
 
             logger.info("connecting to Space %s", space_id)
-            self._space_clients[space_id] = Client(space_id, token=self.hf_token or None, verbose=False)
+            self._space_clients[space_id] = Client(
+                space_id, token=self.hf_token or None, verbose=False
+            )
         return self._space_clients[space_id]
 
     # ------------------------------------------------------------------ images
-    def generate(self, prompt: str, output_path: str) -> Optional[str]:
-        """Render one vertical image. Returns the saved path or ``None``."""
+    def generate(
+        self, prompt: str, output_path: str, width: int = 768, height: int = 1344
+    ) -> Optional[str]:
+        """Render one image. Returns the saved path or ``None``."""
+        self._req_size = (width, height)
         out_file = Path(output_path)
         out_file.parent.mkdir(parents=True, exist_ok=True)
         text = (prompt or "") + _PROMPT_SUFFIX
@@ -114,7 +121,7 @@ class AIImageGenerator:
             try:
                 if backend(text, out_file):
                     logger.info("AI image generated via %s: %s", backend.__name__, out_file)
-                    return str(out_file)
+                    return output_path
             except Exception as exc:  # noqa: BLE001 — a backend must never break a run
                 self.last_error = f"{backend.__name__}: {type(exc).__name__}: {str(exc)[:160]}"
                 logger.warning("AI image backend %s crashed: %s", backend.__name__, exc)
@@ -134,7 +141,9 @@ class AIImageGenerator:
                 if "402" in msg or "Payment Required" in msg:
                     # no inference credits on this account — stop trying this run
                     self.dead = True
-                    logger.info("HF inference needs credits (%s) — trying free Space instead", model)
+                    logger.info(
+                        "HF inference needs credits (%s) — trying free Space instead", model
+                    )
                     return False
                 if "410" in msg or "deprecated" in msg:
                     continue  # model retired on this provider, next candidate
@@ -154,12 +163,13 @@ class AIImageGenerator:
         for space_id in self.spaces:
             try:
                 client = self._get_space(space_id)
+                req_w, req_h = getattr(self, "_req_size", (768, 1344))
                 result = client.predict(
                     prompt=text,
                     seed=0,
                     randomize_seed=True,
-                    width=768,
-                    height=1344,
+                    width=req_w,
+                    height=req_h,
                     num_inference_steps=4,
                     api_name=_SPACE_API,
                 )
@@ -180,21 +190,33 @@ class AIImageGenerator:
         if not self.use_pollinations or self.pollinations_dead:
             return False
         try:
+            import requests
             from urllib.parse import quote
 
-            import requests
+            import shutil
 
+            req_w, req_h = getattr(self, "_req_size", (768, 1344))
             url = "https://image.pollinations.ai/prompt/" + quote(text[:900], safe="")
             resp = requests.get(
                 url,
-                params={"width": 768, "height": 1344, "model": "flux", "nologo": "true", "enhance": "false"},
+                params={
+                    "width": req_w,
+                    "height": req_h,
+                    "model": "flux",
+                    "nologo": "true",
+                    "enhance": "false",
+                },
                 timeout=self.timeout,
             )
             if resp.status_code != 200 or len(resp.content) < 20_000:
                 raise RuntimeError(f"HTTP {resp.status_code}, {len(resp.content)} bytes")
-            tmp = Path(tempfile.mkdtemp()) / "pollinations.img"
-            tmp.write_bytes(resp.content)
-            self._normalise_image(str(tmp), out_file)
+            tmp_dir = Path(tempfile.mkdtemp())
+            try:
+                tmp = tmp_dir / "pollinations.img"
+                tmp.write_bytes(resp.content)
+                self._normalise_image(str(tmp), out_file)
+            finally:
+                shutil.rmtree(tmp_dir, ignore_errors=True)
             return True
         except Exception as exc:  # noqa: BLE001
             self.last_error = f"pollinations: {type(exc).__name__}: {str(exc)[:160]}"
@@ -203,7 +225,9 @@ class AIImageGenerator:
             return False
 
     # ------------------------------------------------------------------ video
-    def generate_clip(self, prompt: str, output_path: str, model: Optional[str] = None) -> Optional[str]:
+    def generate_clip(
+        self, prompt: str, output_path: str, model: Optional[str] = None
+    ) -> Optional[str]:
         """Render a short clip (long-form milestone). Needs inference credits."""
         if not self.hf_token or self.dead:
             return None
@@ -224,7 +248,7 @@ class AIImageGenerator:
                 data = payload if isinstance(payload, (bytes, bytearray)) else payload.read()
                 if data:
                     out_file.write_bytes(bytes(data))
-                    return str(out_file)
+                    return output_path
             except Exception as exc:  # noqa: BLE001
                 logger.warning("HF clip save failed: %s", exc)
         return None

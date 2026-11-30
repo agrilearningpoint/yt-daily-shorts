@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from typing import List, Optional
 
 import feedparser
@@ -80,11 +80,18 @@ class RSSReader:
                 date_str = entry.get("published", "") or entry.get("updated", "")
                 if date_str:
                     try:
-                        pub_date = date_parser.parse(date_str)
+                        if date_parser is not None:
+                            pub_date = date_parser.parse(date_str)
+                        else:
+                            from email.utils import parsedate_to_datetime
+
+                            pub_date = parsedate_to_datetime(date_str)
                         if pub_date and pub_date.tzinfo is None:
-                            pub_date = pub_date.replace(tzinfo=UTC)
+                            pub_date = pub_date.replace(tzinfo=timezone.utc)
                     except Exception:
-                        pub_date = None  # unverified date: collector rejects it (never assume "now")
+                        pub_date = (
+                            None  # unverified date: collector rejects it (never assume "now")
+                        )
 
                 publisher = ""
                 if "news.google." in url:  # "Headline - Outlet" -> clean headline + real outlet
