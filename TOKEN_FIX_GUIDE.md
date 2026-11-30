@@ -84,7 +84,7 @@ YouTube scopes में Gmail नहीं है, इसलिए:
 
 ---
 
-## एक काम अभी बाक़ी है (token से अलग मामला)
+## Git — हो गया (token से अलग मामला)
 
 सैंडबॉक्स रीसेट ने git history को `1221ead` पर पलट दिया — मेरे commits (`80cb679`, `7947db3`) object-store से गायब हैं।
 
@@ -95,6 +95,6 @@ YouTube scopes में Gmail नहीं है, इसलिए:
 - ✓ `config/settings.yaml` — BGM बंद
 - ✓ `scripts/make_and_upload.py`, `UPLOAD_REPORT.md`
 
-इन्हें push करने के लिए बस **नया GitHub PAT** चाहिए (पुराना `ghp_…` 401 दे रहा है)। नया token बनाकर भेज दें, मैं सब commit + push कर दूँगा।
+**अब हो गया ✓** — नया PAT मिला, repo मिली (`agrilearningpoint/yt-daily-shorts`), 39 commits पीछे का लोकल origin से मिलाया, और commit `a70df25` + `c5639c5` push हो गए। ब्यौरा `GITHUB_SECRETS_UPDATE.md` में।
 
 **वीडियो की बात हो तो:** upload हो चुका है — https://youtu.be/RFu8ld1E_qw (unlisted)
