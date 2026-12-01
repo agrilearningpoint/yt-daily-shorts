@@ -183,3 +183,40 @@ def test_gate_blocked_is_raised_for_a_four_out_of_ten_video(tmp_path):
         if not report.approved:
             raise GateBlocked([f"{c.name}: {c.detail}" for c in report.blocking])
     assert "editor_score" in str(exc.value)
+
+
+# --------------------------------------------------------------- consumption
+
+
+def _cons(ok: bool, failures=()):
+    return {"ok": ok, "failures": list(failures), "agents": [{"agent": "x"}], "plan_vs_render": []}
+
+
+def test_gate_blocks_when_an_agent_output_was_ignored():
+    from core.publish_gate import QualityReport
+
+    gate = _gate()
+    report = QualityReport(video_id="t")
+    gate.check_consumption(
+        report, {"consumption": _cons(False, ["MotionGraphicsAgent: required output used=0"])}
+    )
+    assert not report.approved
+
+
+def test_gate_blocks_when_there_is_no_consumption_report():
+    """No proof is not the same as proof of success."""
+    from core.publish_gate import QualityReport
+
+    gate = _gate()
+    report = QualityReport(video_id="t")
+    gate.check_consumption(report, {})
+    assert not report.approved
+
+
+def test_gate_passes_a_clean_consumption_report():
+    from core.publish_gate import QualityReport
+
+    gate = _gate()
+    report = QualityReport(video_id="t")
+    gate.check_consumption(report, {"consumption": _cons(True)})
+    assert report.approved

@@ -613,6 +613,47 @@ class PublishGate:
             )
         )
 
+    def check_consumption(self, report: QualityReport, production: dict[str, Any] | None) -> None:
+        """Every stage's work must reach the video, and the edit plan must survive.
+
+        Directive Part 2.3: "A required but unused output must be a visible QA failure."
+        Without this check the pipeline reports 20/20 stages green while the renderer
+        quietly replaces the overlays, camera moves and transitions those stages chose
+        (measured in docs/EDITOR_V2_AUDIT.md §2).
+        """
+        prod = production or {}
+        cons = prod.get("consumption") or {}
+        if not cons:
+            report.add(
+                Check(
+                    name="consumption_report",
+                    passed=False,
+                    detail="no consumption report — cannot prove agent output was used",
+                    critical=True,
+                )
+            )
+            return
+        failures = cons.get("failures") or []
+        report.facts["consumption"] = {
+            "ok": bool(cons.get("ok")),
+            "agents": len(cons.get("agents") or []),
+            "mismatches": len(cons.get("plan_vs_render") or []),
+        }
+        report.add(
+            Check(
+                name="consumption_report",
+                passed=bool(cons.get("ok")),
+                detail=(
+                    "every agent output used and every plan field rendered"
+                    if cons.get("ok")
+                    else "; ".join(str(f) for f in failures[:3])[:300]
+                ),
+                measured=len(failures),
+                limit=0,
+                critical=True,
+            )
+        )
+
     def check_ownership(self, report: QualityReport, production: dict[str, Any] | None) -> None:
         """Every story must own exactly one picture, identified by scene ID (not array index)."""
         prod = production or {}
@@ -708,6 +749,7 @@ class PublishGate:
         # editor scored 4/10 sailed through 13 green checks because nothing here read
         # production["editor_review"] (docs/EDITOR_V2_AUDIT.md §4).
         self.check_editor_review(report, production, quality)
+        self.check_consumption(report, production)
         for check in extra_checks:
             report.add(check)
 

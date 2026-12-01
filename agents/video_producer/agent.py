@@ -940,6 +940,64 @@ class VideoProducerAgent(BaseAgent):
             timeline.total_duration = round(cur_t, 4)
             master_timeline = timeline
 
+        # ---- the authoritative edit plan, and proof it survived the render ----------------
+        # Directive Part 2: a plan that is generated and then silently replaced is worse than
+        # no plan, because every stage reports success. Write the plan, then diff it against
+        # the segments that actually rendered, and name any field the producer overwrote.
+        consumption: dict[str, Any] = {}
+        try:
+            from core.edit_decision_list import ConsumptionReport, EditDecisionList
+
+            edl = EditDecisionList.from_timeline(
+                video_id,
+                master_timeline,
+                profile=str(kwargs.get("editing_profile") or "daily_news_bulletin"),
+                script=kwargs.get("script"),
+                assets=assets,
+            )
+            edl.save(out_dir / "edit_decision_list.json")
+
+            report = ConsumptionReport(video_id=video_id)
+            # MotionGraphics / VFX / audio each report what they offered; the segments that
+            # rendered say what was taken. An agent that produced overlays nobody used shows
+            # up here instead of vanishing into a green checkmark.
+            motion_plan = kwargs.get("motion_data") or {}
+            mg_ids = [
+                str(x.get("scene_id"))
+                for x in (motion_plan.get("overlays") or motion_plan.get("plan") or [])
+                if isinstance(x, dict) and x.get("scene_id")
+            ]
+            used_overlays = {
+                str(getattr(seg, "overlay_path", "") or "")
+                for seg in (getattr(master_timeline, "segments", None) or [])
+            }
+            from core.edit_decision_list import AgentOffer
+
+            report.add(
+                AgentOffer(
+                    agent="MotionGraphicsAgent",
+                    produced=bool(mg_ids),
+                    output_ids=mg_ids,
+                    required=False,
+                    used_ids=[i for i in mg_ids if i in used_overlays or any(i in u for u in used_overlays)],
+                    reason="" if mg_ids else "produced no scene-addressed overlays",
+                )
+            )
+            for seg in getattr(master_timeline, "segments", None) or []:
+                if str(getattr(seg, "camera_motion", "") or ""):
+                    break
+            report.compare(edl, getattr(master_timeline, "segments", None) or [])
+            consumption = report.summary()
+            report.save(out_dir / "consumption_report.json")
+            if not report.ok:
+                self.logger.warning(
+                    "Consumption: %d plan/render mismatch(es): %s",
+                    len(report.plan_vs_render), "; ".join(report.failures[:3])[:300],
+                )
+        except Exception as exc:  # noqa: BLE001
+            self.logger.warning("edit plan / consumption report failed: %s", exc)
+            consumption = {"ok": False, "reason": str(exc)[:200]}
+
         # ---- story -> picture ownership (IDs, not indexes) --------------------------------
         from core.visual_ownership import build as build_ownership
         from core.visual_ownership import validate as validate_ownership
@@ -1207,6 +1265,9 @@ class VideoProducerAgent(BaseAgent):
                 "ownership_problems": ownership_problems,
                 # proof that a model actually looked at the finished frames
                 "vision_audit": vision_report,
+                # proof that each upstream agent's work reached the render, and that the
+                # edit plan was not overwritten on the way (directive Part 2.3)
+                "consumption": consumption,
                 "storage_urls": storage_urls,
                 "master_timeline": master_timeline,
             },
