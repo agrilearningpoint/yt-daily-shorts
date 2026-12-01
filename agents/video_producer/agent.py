@@ -7,6 +7,7 @@ No subtitles are burned in.
 
 from __future__ import annotations
 
+import json
 import re
 import shutil
 from datetime import datetime
@@ -84,6 +85,34 @@ def _stamp(path: str, text: str) -> None:
         im.save(path, quality=92)
     except Exception:
         pass
+
+
+def choose_scene_overlay(
+    scene_key: str,
+    motion_map: dict,
+    own_frame: str,
+    own_preset: str,
+) -> tuple:
+    """Which overlay a scene renders, and which motion preset it plays.
+
+    Split out of the producer's scene loop so the rule can be tested directly — this
+    is the seam where the motion-graphics agent's work used to disappear.
+
+    The motion agent names the hook scene ``scene_000_hook`` and every other scene
+    ``scene_<n>``. Its overlay wins whenever the file really exists and has content;
+    a missing or zero-byte file is a failed draw, so the producer's own frame is used
+    instead. The preset follows the same ownership: agent first, producer's as fallback.
+    """
+    item = (motion_map or {}).get(scene_key) or {}
+    agent_overlay = str(item.get("overlay_path") or "")
+    if agent_overlay:
+        try:
+            ok = Path(agent_overlay).is_file() and Path(agent_overlay).stat().st_size > 500
+        except OSError:
+            ok = False
+        if ok:
+            return agent_overlay, str(item.get("motion_preset_id") or "") or own_preset
+    return own_frame, own_preset
 
 
 class VideoProducerAgent(BaseAgent):
@@ -182,6 +211,17 @@ class VideoProducerAgent(BaseAgent):
         for item in vfx_plan_items:
             if isinstance(item, dict) and item.get("scene_id"):
                 vfx_map[item["scene_id"]] = item
+
+        # MotionGraphicsAgent already draws a broadcast overlay per scene — hook card, category
+        # badge, story counter, headline strap — and addresses each one by scene_id. Those files
+        # were produced, logged as success, and then never opened: the producer drew its own
+        # `frame` and overwrote the plan's overlay on the way out. Keyed here so the render can
+        # actually use them, and so ConsumptionReport can prove it did.
+        motion_items = (kwargs.get("motion_data") or {}).get("motion_plan") or []
+        motion_map: dict[str, dict[str, Any]] = {}
+        for item in motion_items:
+            if isinstance(item, dict) and item.get("scene_id"):
+                motion_map[str(item["scene_id"])] = item
 
         scenes: list[dict[str, Any]] = script.get("scenes", [])
         spoken = (
@@ -893,10 +933,20 @@ class VideoProducerAgent(BaseAgent):
                 cam_motion = sc_vfx.get("camera_motion") or (
                     "push_in" if ci % 2 == 0 else ("pan" if ci % 3 == 0 else "pull_out")
                 )
+                # Prefer the overlay the motion-graphics stage drew for this scene; fall back
+                # to the producer's own only when the agent left a gap. A missing/empty file is
+                # a gap, not a decision — but a file that exists and is ignored is exactly the
+                # disconnect this change exists to remove.
+                scene_key_for_motion = (
+                    "scene_000_hook" if b["kind"] == "hook" else f"scene_{b.get('n', ci):03d}"
+                )
+                chosen_overlay, chosen_preset = choose_scene_overlay(
+                    scene_key_for_motion, motion_map, frame, m_preset or ""
+                )
                 clips.append(
                     SceneClip(
                         bg,
-                        frame,
+                        chosen_overlay,
                         pdur,
                         chip=chip,
                         chip_y=1390,
@@ -909,7 +959,7 @@ class VideoProducerAgent(BaseAgent):
                             else ""
                         ),
                         depth=bool(asset and b["kind"] == "item" and asset.source != "ai"),
-                        motion_preset_id=m_preset,
+                        motion_preset_id=chosen_preset or None,
                         camera_motion=cam_motion,
                         transition_effect=fx,
                         sfx_cue=sc_vfx.get("sfx_type"),
@@ -945,19 +995,34 @@ class VideoProducerAgent(BaseAgent):
                 tail=TAIL,
             )
             cur_t = 0.0
+            # Two different kinds of field are being written here, and conflating them was
+            # the bug: TIMINGS are facts only known after TTS (the producer is the right
+            # author), while the CREATIVE decisions belong to MasterEditingDirector and the
+            # motion/VFX agents (the producer is only a renderer). Before this, the line
+            # `seg.overlay_path = sc_clip.overlay` replaced the editor's overlay on every
+            # scene, unconditionally, and `motion_preset_id` / `camera_motion` /
+            # `transition_effect` were overwritten whenever the producer happened to have a
+            # value — so a stage could report success while its work vanished.
+            #
+            # The renderer now follows the plan. The producer still fills a decision the
+            # editor left blank, and anything it must override is recorded by
+            # ConsumptionReport.compare() (core/edit_decision_list.py) instead of happening
+            # silently.
             for seg, sc_clip, qd in zip(timeline.segments, clips, q_tl_durs):
-                seg.visual_path = sc_clip.background or seg.visual_path
-                seg.overlay_path = sc_clip.overlay
+                # --- timing: facts measured after TTS, always the producer's to set ---
                 seg.measured_duration = round(qd, 4)
                 seg.audio_start = round(cur_t, 4)
                 seg.audio_end = round(cur_t + qd, 4)
                 seg.visual_start = seg.audio_start
                 seg.visual_end = seg.audio_end
-                seg.motion_preset_id = sc_clip.motion_preset_id or seg.motion_preset_id
+                # --- creative: the plan wins; the producer only fills gaps ---
+                seg.visual_path = seg.visual_path or sc_clip.background
+                seg.overlay_path = seg.overlay_path or sc_clip.overlay
+                seg.motion_preset_id = seg.motion_preset_id or sc_clip.motion_preset_id
                 seg.transition_effect = (
-                    sc_clip.transition_effect or sc_clip.fx or seg.transition_effect
+                    seg.transition_effect or sc_clip.transition_effect or sc_clip.fx
                 )
-                seg.camera_motion = sc_clip.camera_motion or seg.camera_motion
+                seg.camera_motion = seg.camera_motion or sc_clip.camera_motion
                 seg.sfx_cue = sc_clip.sfx_cue or seg.sfx_cue
                 cur_t += qd
             timeline.total_duration = round(cur_t, 4)
@@ -984,26 +1049,42 @@ class VideoProducerAgent(BaseAgent):
             # MotionGraphics / VFX / audio each report what they offered; the segments that
             # rendered say what was taken. An agent that produced overlays nobody used shows
             # up here instead of vanishing into a green checkmark.
-            motion_plan = kwargs.get("motion_data") or {}
-            mg_ids = [
-                str(x.get("scene_id"))
-                for x in (motion_plan.get("overlays") or motion_plan.get("plan") or [])
-                if isinstance(x, dict) and x.get("scene_id")
+            motion_payload = kwargs.get("motion_data") or {}
+            mg_items = [
+                x for x in (motion_payload.get("motion_plan") or []) if isinstance(x, dict)
             ]
-            used_overlays = {
-                str(getattr(seg, "overlay_path", "") or "")
-                for seg in (getattr(master_timeline, "segments", None) or [])
+            # Compare what the agent DREW with what the clips actually RENDERED. The agent
+            # identifies work by scene id and by the file it produced; the render only knows
+            # the path. Comparing ids to paths is how "used" always came out zero.
+            rendered_overlays = {
+                str(getattr(clip, "overlay", "") or "")
+                for clip in clips
+                if str(getattr(clip, "overlay", "") or "")
             }
             from core.edit_decision_list import AgentOffer
 
+            produced_ids, used_ids, skipped = [], [], []
+            for item in mg_items:
+                sid = str(item.get("scene_id") or "")
+                path = str(item.get("overlay_path") or "")
+                if not sid:
+                    continue
+                produced_ids.append(sid)
+                (used_ids if path and path in rendered_overlays else skipped).append(sid)
             report.add(
                 AgentOffer(
                     agent="MotionGraphicsAgent",
-                    produced=bool(mg_ids),
-                    output_ids=mg_ids,
+                    produced=bool(produced_ids),
+                    output_ids=produced_ids,
                     required=False,
-                    used_ids=[i for i in mg_ids if i in used_overlays or any(i in u for u in used_overlays)],
-                    reason="" if mg_ids else "produced no scene-addressed overlays",
+                    used_ids=used_ids,
+                    skipped_ids=skipped,
+                    reason=(
+                        ""
+                        if used_ids
+                        else ("drew overlays that the render did not open" if produced_ids else
+                              "produced no scene-addressed overlays")
+                    ),
                 )
             )
             for seg in getattr(master_timeline, "segments", None) or []:

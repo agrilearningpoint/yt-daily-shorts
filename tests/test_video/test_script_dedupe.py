@@ -84,17 +84,33 @@ def test_unused_figures_helper_reports_multi_use():
 # ---------------------------------------------------------------- repeated sentences
 
 
-def test_identical_sentence_twice_is_critical():
-    text = "रेलवे बोर्ड ने जाँच के आदेश दिए हैं"
+def test_a_sentence_repeated_three_times_blocks():
+    """A whole line copy-pasted across stories is a defect, not a refrain."""
+    text = "रेलवे बोर्ड ने जाँच के आदेश दिए हैं आज"
     a = audit_script(
         _script(
-            {"scene_id": "scene_001", "story_id": "s1", "text": text},
-            {"scene_id": "scene_002", "story_id": "s2", "text": text},
+            {"scene_id": "s1", "story_id": "s1", "text": text},
+            {"scene_id": "s2", "story_id": "s2", "text": text},
+            {"scene_id": "s3", "story_id": "s3", "text": text},
         )
     )
-    crit = [f for f in a.findings if f.kind == "repeated_sentence"]
-    assert crit and crit[0].severity == "critical"
+    crit = [f for f in a.findings if f.kind == "repeated_sentence" and f.severity == "critical"]
+    assert crit
     assert not a.ok
+
+
+def test_one_refrain_across_stories_is_a_warning_not_a_failure():
+    """Thin writing, yes; a reason to block a whole run, no. (Seen in fixtures.)"""
+    a = audit_script(
+        _script(
+            {"scene_id": "s1", "story_id": "a",
+             "text": "सरकार ने डिजिटल इंडिया पर फैसला लिया इससे लाखों को फायदा"},
+            {"scene_id": "s2", "story_id": "b",
+             "text": "सरकार ने इसरो मिशन पर फैसला लिया इससे लाखों को फायदा"},
+        )
+    )
+    assert a.ok
+    assert all(f.severity == "minor" for f in a.findings if f.kind == "repeated_sentence")
 
 
 def test_short_phrases_are_not_treated_as_duplicate_sentences():

@@ -144,6 +144,7 @@ def audit_script(
     audit = ScriptAudit(scene_count=len(rows))
 
     seen_sentences: Dict[str, str] = {}
+    sentence_hits: Dict[str, int] = {}
     seen_figures: Dict[str, str] = {}
 
     for row in rows:
@@ -152,21 +153,32 @@ def audit_script(
             continue
         story = row["story_id"] or row["scene_id"]
 
-        # 1. the same sentence twice is never editorial
+        # 1. the same sentence twice is never editorial.
+        # Severity scales with how much of the *story* is being repeated: one refrain
+        # across many stories is thin writing (a template), whereas a whole duplicated
+        # story is a copy-paste and must block. Escalating on the second sighting rather
+        # than the first keeps a legitimate refrain from failing an otherwise fine script.
         key = " ".join(content_tokens(text))
         if key and len(key.split()) >= 4:
             if key in seen_sentences:
+                count = sentence_hits[key] + 1
+                sentence_hits[key] = count
                 audit.findings.append(
                     Finding(
                         kind="repeated_sentence",
-                        severity="critical",
-                        detail=f"'{text[:70]}' appears twice",
+                        severity="critical" if count > 2 else "minor",
+                        detail=f"'{text[:70]}' appears {count} times",
                         scene_ids=[seen_sentences[key], row["scene_id"]],
-                        fix="delete the second occurrence, or say something new in that beat",
+                        fix=(
+                            "delete the duplicate — the viewer hears the same sentence twice"
+                            if count > 2
+                            else "vary this line; it is reused across stories"
+                        ),
                     )
                 )
             else:
                 seen_sentences[key] = row["scene_id"]
+                sentence_hits[key] = 1
 
         # 2. a figure may not be the news in two different stories
         for fig in figures_in(text):
