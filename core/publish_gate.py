@@ -654,6 +654,42 @@ class PublishGate:
             )
         )
 
+    def check_narration_tempo(self, report: QualityReport, production: dict[str, Any] | None) -> None:
+        """A script too long for its slot must be rewritten, not sped up.
+
+        Directive Part 4/18: no more than ~1.08x in the normal profile. The producer
+        reports ``script_overflow`` only when the measured narration needed more than
+        that ceiling, so its presence means the words were never shortened — exactly
+        what happened on dry-run #85 (71.8 s of narration into a 58.9 s slot = 1.219x).
+        """
+        prod = production or {}
+        overflow = prod.get("script_overflow")
+        if not overflow:
+            report.add(
+                Check(
+                    name="narration_tempo",
+                    passed=True,
+                    detail="narration fits the slot at a natural rate",
+                    critical=True,
+                )
+            )
+            return
+        needed = float(overflow.get("needed_tempo") or 0)
+        excess = float(overflow.get("overflow_seconds") or 0)
+        report.add(
+            Check(
+                name="narration_tempo",
+                passed=False,
+                detail=(
+                    f"script is {excess:.1f}s too long; needs {needed:.3f}x speed-up but the "
+                    f"ceiling is 1.08x — rewrite the script, do not compress the voice"
+                ),
+                measured=round(needed, 3),
+                limit="<= 1.08",
+                critical=True,
+            )
+        )
+
     def check_ownership(self, report: QualityReport, production: dict[str, Any] | None) -> None:
         """Every story must own exactly one picture, identified by scene ID (not array index)."""
         prod = production or {}
@@ -750,6 +786,7 @@ class PublishGate:
         # production["editor_review"] (docs/EDITOR_V2_AUDIT.md §4).
         self.check_editor_review(report, production, quality)
         self.check_consumption(report, production)
+        self.check_narration_tempo(report, production)
         for check in extra_checks:
             report.add(check)
 

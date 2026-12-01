@@ -220,3 +220,38 @@ def test_gate_passes_a_clean_consumption_report():
     report = QualityReport(video_id="t")
     gate.check_consumption(report, {"consumption": _cons(True)})
     assert report.approved
+
+
+# ------------------------------------------------------------ narration tempo
+
+
+def test_gate_blocks_a_speed_compressed_narration():
+    """Dry-run #85: 71.8 s of script into a 58.9 s slot, fixed by a 1.219x voice."""
+    from core.publish_gate import QualityReport
+
+    gate = _gate()
+    report = QualityReport(video_id="t")
+    gate.check_narration_tempo(
+        report,
+        {
+            "script_overflow": {
+                "voice_seconds": 71.8,
+                "budget_seconds": 58.9,
+                "needed_tempo": 1.219,
+                "applied_tempo": 1.08,
+                "overflow_seconds": 12.9,
+            }
+        },
+    )
+    assert not report.approved
+    check = next(c for c in report.checks if c.name == "narration_tempo")
+    assert "rewrite the script" in check.detail
+
+
+def test_gate_allows_a_script_that_fits():
+    from core.publish_gate import QualityReport
+
+    gate = _gate()
+    report = QualityReport(video_id="t")
+    gate.check_narration_tempo(report, {"script_overflow": None})
+    assert report.approved

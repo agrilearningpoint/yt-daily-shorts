@@ -88,6 +88,9 @@ tts:
   rate: "+20%"   # channel owner voice speed 1.2x (2026-11)
   pitch: "+1Hz"
 
+# An editing profile is not just a frame size — it is a way of cutting. The keys below
+# `editorial` are read by the edit planner and the publish gate; everything above them
+# keeps its old meaning so no existing caller changes behaviour.
 profiles:
   daily_news_bulletin:
     aspect_ratio: "9:16"
@@ -98,6 +101,14 @@ profiles:
     min_duration: 15
     max_duration: 59.5
     voice: "hi-IN-SwaraNeural"
+    editorial:
+      structure: [hook, stories, outro]      # no standalone date block: it eats 3-4 s
+      max_stories: 5                          # fewer, better told (was up to 8 in 56 s)
+      hook_repeats_story: false               # the hook teases, it does not pre-tell
+      cut_every_seconds: [2.0, 4.0]           # target visual change interval
+      cta_cards: 1                            # one ending, never three
+      max_tempo: 1.08                         # natural ceiling (directive Part 4)
+      dedupe_figures: true                    # a GDP number may appear once per episode
   news_short:
     aspect_ratio: "9:16"
     width: 1080
@@ -107,6 +118,14 @@ profiles:
     min_duration: 15
     max_duration: 59.5
     voice: "hi-IN-SwaraNeural"
+    editorial:
+      structure: [big_question, context, what_happened, evidence, why_it_matters, takeaway]
+      max_stories: 1
+      hook_repeats_story: false
+      cut_every_seconds: [2.5, 5.0]
+      cta_cards: 1
+      max_tempo: 1.08
+      dedupe_figures: true
   repurposed_news_short:
     aspect_ratio: "9:16"
     width: 1080
@@ -116,6 +135,14 @@ profiles:
     min_duration: 15
     max_duration: 59.5
     voice: "hi-IN-SwaraNeural"
+    editorial:
+      structure: [hook, stories, outro]
+      max_stories: 4
+      hook_repeats_story: false
+      cut_every_seconds: [2.0, 4.0]
+      cta_cards: 1
+      max_tempo: 1.08
+      dedupe_figures: true
   knowledge_short:
     aspect_ratio: "9:16"
     width: 1080
@@ -125,6 +152,36 @@ profiles:
     min_duration: 15
     max_duration: 59.5
     voice: "hi-IN-MadhurNeural"
+    editorial:
+      structure: [hook, context, explanation, evidence, conclusion]
+      max_stories: 1
+      hook_repeats_story: false
+      cut_every_seconds: [2.5, 5.0]
+      cta_cards: 1
+      max_tempo: 1.08
+      dedupe_figures: true
+
+  # Long-form documentary: the profile the long_video workflow already uses.
+  documentary_long:
+    aspect_ratio: "16:9"
+    width: 1920
+    height: 1080
+    fps: 30
+    target_duration: 1320
+    min_duration: 600
+    max_duration: 1500
+    voice: "hi-IN-MadhurNeural"
+    editorial:
+      # Directive Part 3C: sources, timelines, maps and archival sequences are the
+      # substance of this format, not decoration on top of it.
+      structure: [cold_open, stakes, context, chapters, evidence, turning_points, conclusion]
+      max_stories: 1
+      hook_repeats_story: false
+      cut_every_seconds: [4.0, 8.0]
+      cta_cards: 1
+      max_tempo: 1.05
+      dedupe_figures: true
+      require_sources: true
 
 
 seo:

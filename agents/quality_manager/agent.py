@@ -64,14 +64,35 @@ class QualityManagerAgent(BaseAgent):
             },
         ]
         failed = [c["name"] for c in checks if not c["passed"]]
-        approved = not failed
+        warnings: list[str] = []
+        # Repetition is a script defect no edit can repair once it is recorded: by the time
+        # a frame is on screen the duplicate figure has already been spoken. Dry-run #85
+        # said "7.9%" in two different stories and opened with a hook that pre-told its own
+        # story; both were visible in the text and nothing looked.
+        script_audit: dict[str, Any] = {}
+        try:
+            from video.script_dedupe import audit_script, summarise
+
+            audit = audit_script(script, hook_text=hook)
+            script_audit = audit.to_dict()
+            for finding in audit.findings:
+                if finding.severity == "critical":
+                    failed.append(f"script repeats itself: {finding.detail}")
+                elif finding.severity == "major":
+                    warnings.append(finding.detail)
+            if audit.findings:
+                self.logger.info("%s", summarise(audit))
+        except Exception as exc:  # noqa: BLE001 - never block a run on the auditor itself
+            self.logger.warning("script audit unavailable: %s", exc)
+
         return AgentResult(
-            success=approved,
+            success=not failed,
             data={
-                "approved": approved,
+                "approved": not failed,
                 "estimated_duration": round(est, 1),
                 "checks": checks,
-                "overall_score": round(1 - len(failed) / len(checks), 2),
+                "script_audit": script_audit,
+                "overall_score": round(1 - len(failed) / max(1, len(checks) + len(failed)), 2),
             },
             errors=[
                 f"quality gate failed: {failed} (estimated {est:.0f}s, allowed {lo:.0f}-{hi:.0f}s)"

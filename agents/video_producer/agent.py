@@ -402,11 +402,34 @@ class VideoProducerAgent(BaseAgent):
             float(vcfg.news_max_duration if is_news else vcfg.max_duration), SHORTS_SAFE_MAX
         )
         voiced_budget = max(10.0, max_d - 0.6)  # leave headroom for renderer TAIL
+        overflow: dict[str, Any] | None = None
+        # Directive Part 4: "Do not solve excessive script length by aggressively speeding up
+        # the voice." The old ceiling was 1.35x, so dry-run #85 shipped at 1.219x with the
+        # script untouched — the words a viewer hears were written for a longer video and
+        # compressed to fit. Up to 1.08x is inaudible and stays; beyond that the voice stops
+        # sounding like a person and the fix belongs in the script, not the filter.
+        TEMPO_CEILING = 1.08
         if total_audio > voiced_budget:
-            tempo = min(total_audio / voiced_budget, 1.35)  # WSOLA atempo preserves pitch
-            self.logger.warning(
-                "Voice %.1fs > %.1fs budget — tempo %.3f", total_audio, voiced_budget, tempo
-            )
+            needed = total_audio / voiced_budget
+            tempo = min(needed, TEMPO_CEILING)
+            if needed > TEMPO_CEILING:
+                self.logger.warning(
+                    "Voice %.1fs > %.1fs budget: would need %.3fx but capped at %.2fx — "
+                    "SCRIPT_OVERFLOW %.1fs must be cut from the narration, not sped up",
+                    total_audio, voiced_budget, needed, tempo, total_audio - voiced_budget,
+                )
+                overflow = {
+                    "voice_seconds": round(total_audio, 2),
+                    "budget_seconds": round(voiced_budget, 2),
+                    "needed_tempo": round(needed, 3),
+                    "applied_tempo": tempo,
+                    "overflow_seconds": round(total_audio - voiced_budget, 2),
+                }
+            else:
+                self.logger.info(
+                    "Voice %.1fs vs %.1fs budget — tempo %.3f (within the 1.08 natural limit)",
+                    total_audio, voiced_budget, tempo,
+                )
 
         # ---- 2. semantic visual sourcing (Wikipedia / Wikimedia / MediaCollector) ----
         specs = []
@@ -1268,6 +1291,9 @@ class VideoProducerAgent(BaseAgent):
                 # proof that each upstream agent's work reached the render, and that the
                 # edit plan was not overwritten on the way (directive Part 2.3)
                 "consumption": consumption,
+                # non-None when the script could not fit the short profile even at the
+                # 1.08x natural ceiling — the gate must not publish a speed-compressed voice
+                "script_overflow": overflow,
                 "storage_urls": storage_urls,
                 "master_timeline": master_timeline,
             },
