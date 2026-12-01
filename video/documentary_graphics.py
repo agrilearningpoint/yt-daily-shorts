@@ -300,13 +300,14 @@ def render_counter(value: str, label: str, source: str, out_path: str | Path) ->
 
     img = _canvas((6, 9, 16))
     d = ImageDraw.Draw(img)
-    # soft brand glow behind the number
-    glow = Image.new("RGB", (W, H), (6, 9, 16))
-    gd = ImageDraw.Draw(glow)
-    gd.ellipse((W * 0.1, H * 0.28, W * 0.9, H * 0.62), fill=(60, 8, 14))
-    glow = glow.filter(ImageFilter.GaussianBlur(120))
-    img = Image.blend(img, glow, 0.55)
-    d = ImageDraw.Draw(img)
+    # A soft radial glow behind the figure rendered as a visible red smudge in the first
+    # version — it read as a compression artefact, not as design. A thin brand rule and a
+    # quiet band do the same job without pretending to be a light source.
+    d.rectangle((0, 0, W, 14), fill=RED)
+    d.rectangle((0, H - 14, W, H), fill=RED)
+    for i in range(6):
+        a = 18 - i * 3
+        d.line([(90, 620 - i * 26), (W - 90, 620 - i * 26)], fill=(a, 4, 8), width=3)
 
     fnt = _font(300, "ExtraBold")
     while d.textlength(str(value), font=fnt) > W - 160 and fnt.size > 90:
@@ -406,6 +407,11 @@ def render_source_card(spec: SourceCardSpec, out_path: str | Path) -> Path:
     ``verified`` must be True; otherwise this raises. The point of the treatment
     is that the words on screen are the words that were published, so an
     unverified excerpt would turn the graphic into a fabricated quotation.
+
+    Layout rule learned from the first render: a whole newspaper page with three
+    lines on it reads as a broken image, not as evidence. The page is now sized to
+    the excerpt — big type, generous but bounded — and the space is used rather
+    than left blank.
     """
     if not spec.verified:
         raise ValueError("source card requires a verified excerpt")
@@ -414,33 +420,53 @@ def render_source_card(spec: SourceCardSpec, out_path: str | Path) -> Path:
 
     img = Image.new("RGB", (W, H), (238, 235, 228))  # newsprint
     d = ImageDraw.Draw(img)
-    d.rectangle((56, 150, W - 56, H - 190), outline=(196, 190, 178), width=4)
+    m = 56
+    d.rectangle((m, 150, W - m, H - 190), outline=(196, 190, 178), width=4)
 
-    d.text((92, 200), spec.publisher.upper(), font=_font(34, "ExtraBold"), fill=RED)
+    x = m + 36
+    inner_w = W - 2 * m - 72
+    d.text((x, 200), spec.publisher.upper(), font=_font(40, "ExtraBold"), fill=RED)
     if spec.date:
-        d.text((92, 250), spec.date, font=_font(28, "Medium"), fill=(90, 88, 84))
-    d.line([(92, 310), (W - 92, 310)], fill=(120, 116, 108), width=3)
+        d.text((x, 258), spec.date, font=_font(32, "Medium"), fill=(90, 88, 84))
+    d.line([(x, 322), (W - m - 36, 322)], fill=(120, 116, 108), width=3)
 
-    hf = _font(56, "ExtraBold")
-    y = 350
-    for ln in _wrap(d, spec.headline, hf, W - 190, 4):
-        d.text((92, y), ln, font=hf, fill=(18, 18, 20))
-        y += 70
+    hf = _font(64, "ExtraBold")
+    y = 366
+    for ln in _wrap(d, spec.headline, hf, inner_w, 3):
+        d.text((x, y), ln, font=hf, fill=(18, 18, 20))
+        y += 80
+    y += 26
 
-    body = _font(40, "Medium")
-    y += 40
-    for ln in _wrap(d, spec.excerpt, body, W - 190, 9):
-        d.text((92, y), ln, font=body, fill=(40, 40, 44))
-        # highlight verified keywords with a marker stroke, not a pasted image
+    # The excerpt is the evidence, so it gets the size the frame can afford:
+    # pick the largest body size that still fits the remaining height.
+    avail = (H - 380) - y
+    # Start large and step down: with a short excerpt this fills the page like a real
+    # pull-quote instead of leaving two-thirds of it blank, which is what the first
+    # version did and why it read as a broken image rather than as evidence.
+    body_size = 96
+    while body_size > 30:
+        body = _font(body_size, "Medium")
+        lines = _wrap(d, spec.excerpt, body, inner_w, 100)
+        if len(lines) * int(body_size * 1.42) <= avail:
+            break
+        body_size -= 2
+    body = _font(body_size, "Medium")
+    lead = int(body_size * 1.42)
+    for ln in _wrap(d, spec.excerpt, body, inner_w, 100):
+        d.text((x, y), ln, font=body, fill=(40, 40, 44))
         for kw in spec.highlight_words:
             if kw and kw in ln:
                 start = ln.index(kw)
-                x0 = 92 + d.textlength(ln[:start], font=body)
+                x0 = x + d.textlength(ln[:start], font=body)
                 x1 = x0 + d.textlength(kw, font=body)
-                d.rectangle((x0, y + 42, x1, y + 56), fill=(255, 226, 92))
-        y += 56
+                d.rectangle((x0, y + lead - 14, x1, y + lead - 1), fill=(255, 226, 92))
+        y += lead
 
-    d.text((92, H - 250), "सत्यापित अंश", font=_font(30, "Bold"), fill=(150, 30, 40))
+    # a rule + attribution sit at the foot of the page, not floating in the middle
+    d.line([(x, H - 300), (W - m - 36, H - 300)], fill=(120, 116, 108), width=2)
+    d.text((x, H - 280), "सत्यापित अंश", font=_font(34, "Bold"), fill=(150, 30, 40))
+    d.text((x, H - 234), "यह पाठ मूल रिपोर्ट से लिया गया है", font=_font(28, "Medium"),
+           fill=(100, 98, 94))
     _grain(img, strength=4).save(out_path, quality=94)
     return Path(out_path)
 
