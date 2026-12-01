@@ -17,7 +17,7 @@ import subprocess
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, List, Optional
+from typing import TYPE_CHECKING, Dict, List, Optional
 
 if TYPE_CHECKING:
     from core.agent_contracts import WordCutPlan
@@ -72,6 +72,53 @@ class SceneClip:
     video_trim_start: float = 0.0
     video_trim_end: float = 0.0
     sfx_cue: Optional[str] = None
+
+
+# A preset filter is "geometry" when it re-frames the picture rather than grading it. Applying
+# one of these on top of an already-composed depth clip does nothing useful (the frame is already
+# 1080×1920 and already moving), so the renderer skips them on that path — deliberately, and
+# separately from the grading presets, so the two cannot be conflated again.
+GEOMETRY_PRESET_PREFIXES = ("zoompan=", "scale=", "split", "crop=", "overlay=")
+
+
+def _needs_geometry(preset_filter: str) -> bool:
+    """True when this preset re-frames the picture instead of grading it."""
+    return str(preset_filter).lstrip().startswith(GEOMETRY_PRESET_PREFIXES)
+
+
+# video/parallax.py exposes six real camera moves as `style` indices:
+#   0 (0,0,1) push-in   1 (1,0,0) pan-right   2 (-1,0,0) pan-left
+#   3 (0,-1,1) tilt-up  4 (1,-1,0) drift-out   5 (-1,1,1) drift-in
+# Mapping the editor's vocabulary onto them means a decision made in the edit
+# plan reaches the pixel. Before this, the style came from `i % 6`.
+_CAMERA_STYLES: Dict[str, int] = {
+    "push_in": 0, "push in": 0, "in": 0, "zoom_in": 0,
+    "pan_right": 1, "right": 1, "track_right": 1,
+    "pan_left": 2, "left": 2, "track_left": 2,
+    "tilt_up": 3, "up": 3, "rise": 3,
+    "pull_out": 4, "out": 4, "zoom_out": 4, "drift_out": 4,
+    "drift_in": 5, "parallax": 5, "dolly_in": 5,
+}
+
+# When the editor said nothing, rotate deterministically by asset so consecutive
+# frames of the same photo never repeat the same move, but a re-render of the
+# same beat always produces the same file (cache-safe).
+_FALLBACK_STYLES = (0, 1, 3, 4, 2, 5)
+
+
+def _camera_style(clip: "SceneClip") -> int:
+    """The parallax camera move this clip's edit decision asks for."""
+    for token in (clip.camera_motion, clip.motion_preset_id):
+        key = str(token or "").strip().lower().replace("-", "_")
+        if not key:
+            continue
+        if key in _CAMERA_STYLES:
+            return _CAMERA_STYLES[key]
+        for name, idx in _CAMERA_STYLES.items():
+            if name in key:
+                return idx
+    seed = sum(ord(ch) for ch in str(clip.background or ""))
+    return _FALLBACK_STYLES[seed % len(_FALLBACK_STYLES)]
 
 
 def _run(cmd: List[str], timeout: int = 600) -> None:
@@ -148,8 +195,16 @@ class VideoRenderer:
         for i, c in enumerate(clips):
             if c.depth and not c.video and Path(c.background).exists():
                 st = Path(c.background).stat()
-                key = f"{Path(c.background).stem}_{int(st.st_mtime)}_{st.st_size}_{durs[i]:.2f}_{i % 6}"
-                jobs.append((i, c.background, str(work / f"depth_{key}.mp4"), durs[i]))
+                # The depth clip's camera move is chosen by the EDITOR (via the clip's
+                # camera_motion / motion preset), not by the clip's position in the list.
+                # Keying on `i % 6` meant the same six camera moves repeated forever and a
+                # scene's editorial intent had no effect on the only motion the viewer sees.
+                style = _camera_style(c)
+                key = (
+                    f"{Path(c.background).stem}_{int(st.st_mtime)}_{st.st_size}_"
+                    f"{durs[i]:.2f}_s{style}"
+                )
+                jobs.append((i, c.background, str(work / f"depth_{key}.mp4"), durs[i], style))
         if not jobs:
             return
         import time
@@ -158,10 +213,10 @@ class VideoRenderer:
         t0 = time.time()
 
         def one(job):
-            i, bg, out, d = job
+            i, bg, out, d, style = job
             if Path(out).exists() and Path(out).stat().st_size > 1000:
                 return i, out
-            return i, make_clip(bg, out, d + 0.1, self.width, self.height, self.fps, style=i % 6)
+            return i, make_clip(bg, out, d + 0.1, self.width, self.height, self.fps, style=style)
 
         with ThreadPoolExecutor(max_workers=3) as ex:
             for i, out in ex.map(one, jobs):
@@ -280,9 +335,19 @@ class VideoRenderer:
 
         depth_clip = self._depth_clips.get(idx)
         if depth_clip and not clip.video:
+            # The depth clip (video/parallax.py) is a finished W×H H.264 stream already carrying
+            # the 2.5D camera move, not a raw still. So a preset that re-frames the picture
+            # (zoompan / scale / split) has nothing to act on, and a preset whose whole job is to
+            # place an overlay (overlay=) is already served by parallax's own overlay pass.
+            # Grading-only presets (fade, eq, blur, rgbashift, vignette) still apply here.
+            #
+            # This path is taken by EVERY genuine photograph (producer sets depth=True for
+            # non-AI items), which made it the only path that mattered — and it was dropping 19
+            # of 56 presets plus all 18 with no template, so five different presets rendered one
+            # identical frame (md5 f07318a94d3eea7f ×5). See docs/EDITOR_V2_AUDIT.md §3.
             inputs = ["-i", depth_clip, "-i", clip.overlay]
             extra_fx = ""
-            if preset_filter and not preset_filter.startswith(("zoompan=", "overlay=", "split", "scale=")):
+            if preset_filter and not _needs_geometry(preset_filter):
                 extra_fx = f",{preset_filter}"
             fc = f"[0:v]fps={self.fps},setsar=1{grade}{vig}{extra_fx}{self._fx(cut_fx)}[bg]"
         elif clip.video and Path(clip.video).exists():
