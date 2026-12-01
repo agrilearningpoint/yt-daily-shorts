@@ -271,16 +271,17 @@ class ConsumptionReport:
                     {"scene_id": d.scene_id, "field": "*", "issue": "scene missing from render"}
                 )
                 continue
-            for fld, planned in (
+            checks = (
                 ("overlay_path", d.graphic_layers[0] if d.graphic_layers else ""),
                 ("camera_motion", d.camera_motion),
                 ("motion_preset_id", d.motion_preset_id),
                 ("transition_effect", d.transition),
-            ):
-                if fld == "overlay_path":
-                    actual = getattr(seg, "overlay_path", "") if not isinstance(seg, dict) else seg.get(fld, "")
+            )
+            for fld, planned in checks:
+                if isinstance(seg, dict):
+                    actual = seg.get(fld, "")
                 else:
-                    actual = getattr(seg, fld, "") if not isinstance(seg, dict) else seg.get(fld, "")
+                    actual = getattr(seg, fld, "")
                 if planned and actual and str(planned) != str(actual):
                     self.plan_vs_render.append(
                         {

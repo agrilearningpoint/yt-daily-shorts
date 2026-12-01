@@ -148,7 +148,9 @@ def test_required_agent_that_produced_but_was_unused_fails():
 
 def test_optional_agent_unused_is_not_a_failure():
     r = ConsumptionReport(video_id="v1")
-    r.add(AgentOffer(agent="VFXAgent", produced=True, required=False, output_ids=["x"], used_ids=[]))
+    r.add(
+        AgentOffer(agent="VFXAgent", produced=True, required=False, output_ids=["x"], used_ids=[])
+    )
     assert r.ok
 
 
