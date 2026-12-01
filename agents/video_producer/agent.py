@@ -1261,10 +1261,24 @@ class VideoProducerAgent(BaseAgent):
         if not Path(second).exists():
             return final_path, review
         review2 = editor.review(second, recipe, str(out_dir), learn=False)
-        self.logger.info("Re-edit score %s -> %s", score, review2.get("score"))
-        if (review2.get("score") or 0) >= score:
-            review2["reedited"] = replaced
+        new_score = review2.get("score")
+        self.logger.info("Re-edit score %s -> %s", score, new_score)
+        review2["previous_score"] = score
+        review2["reedited"] = replaced
+        # A re-edit must EARN its render. Accepting a second pass because its score merely
+        # equals the first is how dry-run #85 shipped a 4.0 -> 4.0 "improvement": the pipeline
+        # reported a re-edit, the pictures were replaced, and nothing got better. The new take
+        # is kept only when it is measurably better; otherwise the original stands and the
+        # unchanged score is reported honestly so the publish gate can block on it.
+        if new_score is None:
+            review2["re_edit_verdict"] = "unmeasured"
+            return final_path, review
+        if float(new_score) > float(score) + 0.4:
+            review2["re_edit_verdict"] = "improved"
             return second, review2
+        review2["re_edit_verdict"] = "no_improvement"
+        review["re_edit_verdict"] = "no_improvement"
+        review["re_edit_attempted"] = True
         return final_path, review
 
     def _captions(self, clips, clip_meta, tempo, out_dir, beat_words=None, seg_owner=None):

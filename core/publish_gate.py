@@ -45,7 +45,10 @@ THRESHOLDS: dict[str, float] = {
     "max_silence_seconds": 2.5,  # longest acceptable silence
     "min_duration": 15.0,  # Shorts must be >= 15 s
     "max_duration": 179.0,  # Shorts must be <= 180 s (one second of safety)
-    "min_editor_score": 6.0,  # editorial quality score out of 10
+    # A 6.0 bar let dry-run #85 ship with the Editor Director saying 4/10. Release quality is
+    # 8/10 (directive Part 13/18); below this the video is rebuilt, not published.
+    "min_editor_score": 8.0,  # Editor Director score on the finished MP4, out of 10
+    "min_vision_coverage": 0.80,  # fraction of eligible scenes the vision audit actually judged
 }
 
 
@@ -363,6 +366,119 @@ class PublishGate:
             _log.debug("silence measurement failed: %s", exc)
         return out
 
+    def check_editor_review(
+        self,
+        report: QualityReport,
+        production: dict[str, Any] | None,
+        quality: dict[str, Any] | None = None,
+    ) -> None:
+        """Block on the Editor Director's structured review of the finished MP4.
+
+        This is the gate's editorial spine, and it is deliberately hard to satisfy by
+        accident:
+
+        * a missing review is a blocking failure, not a skip — an unmeasured video is not
+          a good video;
+        * a review that ran but produced no score is a blocking failure;
+        * a score below ``min_editor_score`` blocks, and that threshold is 8.0 for release;
+        * a re-edit that did not measurably improve its take blocks, so "4.0 -> 4.0" can
+          no longer be reported as a repair;
+        * critical issues (a mismatched photograph, a blurred hook, a repeated CTA) block
+          regardless of the average score, because an average hides a single dead scene.
+
+        The Quality Manager's ``editorial_score`` remains as a separate, softer signal
+        about the *script*; it is not evidence about the edit.
+        """
+        prod = production or {}
+        review = prod.get("editor_review") or (quality or {}).get("editor_review") or {}
+        if isinstance(review, dict) and review.get("review_path"):
+            # a producer may hand over only a pointer; read the file it points at
+            try:
+                import json as _json
+
+                review = _json.loads(Path(str(review["review_path"])).read_text("utf-8"))
+            except Exception:  # noqa: BLE001 - fall through to the dict we have
+                pass
+        if not isinstance(review, dict) or not review:
+            report.add(
+                Check(
+                    name="editor_review",
+                    passed=False,
+                    detail="no editor review on the finished video — unmeasured is not approved",
+                    critical=True,
+                )
+            )
+            report.facts["editor_score"] = None
+            return
+
+        raw = review.get("score", review.get("overall_score"))
+        try:
+            score = float(raw) if raw is not None else None
+        except (TypeError, ValueError):
+            score = None
+        report.facts["editor_score"] = score
+
+        if score is None:
+            report.add(
+                Check(
+                    name="editor_review",
+                    passed=False,
+                    detail="editor review produced no score",
+                    critical=True,
+                )
+            )
+            return
+
+        report.add(
+            Check(
+                name="editor_score",
+                passed=score >= self.t["min_editor_score"],
+                detail=f"{score:.1f}/10",
+                measured=score,
+                limit=f">= {self.t['min_editor_score']}",
+                critical=True,
+            )
+        )
+
+        critical_issues = review.get("critical_issues") or []
+        report.add(
+            Check(
+                name="editor_critical_issues",
+                passed=not critical_issues,
+                detail=(
+                    f"{len(critical_issues)} critical: {str(critical_issues[0])[:90]}"
+                    if critical_issues
+                    else "none"
+                ),
+                measured=len(critical_issues),
+                limit="== 0",
+                critical=True,
+            )
+        )
+
+        verdict = str(review.get("re_edit_verdict") or "").lower()
+        if verdict == "no_improvement":
+            report.add(
+                Check(
+                    name="re_edit_improved",
+                    passed=False,
+                    detail=(
+                        f"re-edit scored {score:.1f} against a previous "
+                        f"{review.get('previous_score')} — no measurable improvement"
+                    ),
+                    critical=True,
+                )
+            )
+        elif verdict in ("improved", "unmeasured"):
+            report.add(
+                Check(
+                    name="re_edit_improved",
+                    passed=verdict == "improved",
+                    detail=verdict,
+                    critical=(verdict == "unmeasured"),
+                )
+            )
+
     def check_editorial(self, report: QualityReport, quality: dict[str, Any] | None) -> None:
         # the quality manager reports "overall_score" on a 0..1 scale (1.0 = flawless) and
         # "score" in older payloads on a 0..10 scale; both are normalised for the threshold
@@ -471,14 +587,29 @@ class PublishGate:
                 limit=0,
             )
         )
-        # a run where the model could not judge anything is not a pass — it is a gap
+        # `checked > 0` was the old bar, and it is not a bar: twelve frames out of a video
+        # whose last six beats were never sampled is a pass under it. Coverage is what
+        # matters — how much of the eligible video the model actually looked at. The
+        # auditor reports `coverage` directly; when an older payload omits it, the ratio is
+        # reconstructed from checked/eligible so a stale producer cannot silently pass.
+        eligible = int(audit.get("eligible") or 0)
+        coverage = audit.get("coverage")
+        if coverage is None and eligible:
+            coverage = checked / eligible if eligible else 0.0
+        need = float(self.t.get("min_vision_coverage", 0.80))
+        detail = (
+            f"{checked}/{eligible} eligible scene(s) judged ({coverage:.0%})"
+            if eligible
+            else f"{checked} frame(s) judged, coverage not reported"
+        )
         report.add(
             Check(
                 name="vision_audit_coverage",
-                passed=checked > 0,
-                detail=f"{checked} frame(s) judged" if checked else str(audit.get("reason") or "0"),
-                measured=checked,
-                limit=">= 1",
+                passed=coverage is not None and float(coverage) >= need,
+                detail=detail if checked else str(audit.get("reason") or "0 frames judged"),
+                measured=round(float(coverage), 3) if coverage is not None else None,
+                limit=f">= {need:.0%}",
+                critical=True,
             )
         )
 
@@ -573,6 +704,10 @@ class PublishGate:
         self.check_voice(report, production, timeline)
         self.check_captions(report, production)
         self.check_editorial(report, quality)
+        # The only entity that judges storytelling must have a vote. Before this, a video the
+        # editor scored 4/10 sailed through 13 green checks because nothing here read
+        # production["editor_review"] (docs/EDITOR_V2_AUDIT.md §4).
+        self.check_editor_review(report, production, quality)
         for check in extra_checks:
             report.add(check)
 
