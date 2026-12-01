@@ -1056,10 +1056,42 @@ class VideoProducerAgent(BaseAgent):
                 captions=captions,
             )
 
+        # Deterministic facts first: these are cheap, need no model, and give the AI editor
+        # evidence it cannot obtain by squinting at a contact sheet (frozen spans, repeated
+        # frames, black holes, the real stream shape). Then the structured review reads
+        # readable frames and returns scene-addressed issues.
+        inspection: dict[str, Any] = {}
         try:
-            review = editor.review(final_path, recipe, str(out_dir), learn=False)
-        except Exception as exc:
-            review = {"score": None, "notes": [str(exc)[:100]], "bad_tiles": []}
+            from video.deterministic_inspection import inspect as _inspect
+
+            inspection = _inspect(final_path, master_timeline).to_dict()
+            (out_dir / "inspection.json").write_text(
+                json.dumps(inspection, indent=2, ensure_ascii=False), encoding="utf-8"
+            )
+            if inspection.get("problems"):
+                self.logger.warning("Inspection: %s", "; ".join(inspection["problems"])[:300])
+        except Exception as exc:  # noqa: BLE001
+            self.logger.warning("deterministic inspection failed: %s", exc)
+
+        try:
+            review = editor.review_video(
+                final_path,
+                str(out_dir),
+                timeline=master_timeline,
+                duration=float(getattr(master_timeline, "total_duration", 0.0) or 0.0),
+                kind="vertical Hindi news Short",
+                learn=False,
+                recipe=recipe,
+            )
+        except Exception as exc:  # noqa: BLE001
+            review = {"score": None, "review_available": False, "notes": [str(exc)[:100]], "bad_tiles": []}
+        review["inspection"] = inspection
+        try:
+            (out_dir / "editor_review.json").write_text(
+                json.dumps(review, indent=2, ensure_ascii=False), encoding="utf-8"
+            )
+        except Exception:  # noqa: BLE001
+            pass
         # ---- 5. scene-level re-edit: replace the pictures the editor flagged, render once more ----
         try:
             final_path, review = self._reedit(
@@ -1195,7 +1227,8 @@ class VideoProducerAgent(BaseAgent):
         final_path,
         out_dir,
     ):
-        score, bad = review.get("score"), review.get("bad_tiles") or []
+        score = review.get("score")
+        bad = review.get("bad_tiles") or []
         if not score or score >= 8.5 or not bad:  # reviewer bar: 8.5/10
             return final_path, review
         starts, t = [], 0.0
@@ -1203,8 +1236,16 @@ class VideoProducerAgent(BaseAgent):
             starts.append(t)
             t += c.duration / (tempo or 1.0)
         targets = set()
-        for tile in bad:
-            sec = tile * 3.0 + 0.5
+
+        # Prefer the reviewer's own timestamps. A `bad_tile` is a 3-second grid cell, so
+        # `tile * 3 + 0.5` can land in the gap between two scenes or in the one before the
+        # flagged one. The v2 review reports issue times directly; those are the truth.
+        issue_times = [
+            float(i.get("time", 0))
+            for i in (review.get("issues") or [])
+            if str(i.get("severity", "major")).lower() in ("critical", "major")
+        ]
+        for sec in issue_times or [tile * 3.0 + 0.5 for tile in bad]:
             past = [j for j, st in enumerate(starts) if st <= sec]
             idx = max(past) if past else 0
             if idx < len(clip_meta) and clip_meta[idx]["kind"] == "item":

@@ -41,7 +41,8 @@ def _report_with(review, **kw):
     from core.publish_gate import QualityReport
 
     report = QualityReport(video_id="t")
-    gate.check_editor_review(report, {"editor_review": review} if review is not None else {}, kw.get("quality"))
+    production = {"editor_review": review} if review is not None else {}
+    gate.check_editor_review(report, production, kw.get("quality"))
     return report
 
 
@@ -94,7 +95,9 @@ def test_review_with_garbage_score_blocks():
 
 def test_critical_issue_blocks_even_with_a_high_score():
     """An average hides one dead scene; a critical issue is not averageable."""
-    report = _report_with(_review(score=9.5, critical_issues=["scene_04 shows a beach in a shooting story"]))
+    report = _report_with(
+        _review(score=9.5, critical_issues=["scene_04 shows a beach in a shooting story"])
+    )
     assert not report.approved
     assert any(c.name == "editor_critical_issues" for c in report.blocking)
 
@@ -103,7 +106,9 @@ def test_critical_issue_blocks_even_with_a_high_score():
 
 
 def test_unchanged_re_edit_blocks():
-    report = _report_with(_review(score=4.0, re_edit_verdict="no_improvement", previous_score=4.0))
+    report = _report_with(
+        _review(score=4.0, re_edit_verdict="no_improvement", previous_score=4.0)
+    )
     assert not report.approved
     assert any(c.name == "re_edit_improved" for c in report.blocking)
 
@@ -157,7 +162,9 @@ def test_coverage_is_reconstructed_when_payload_omits_it():
 
 def test_audit_that_judged_nothing_blocks():
     gate = _gate(require_vision_audit=True)
-    report = _vision(gate.check_vision_audit, {"checked": 0, "eligible": 12, "reason": "quota exhausted"})
+    report = _vision(
+        gate.check_vision_audit, {"checked": 0, "eligible": 12, "reason": "quota exhausted"}
+    )
     assert not report.approved
 
 
