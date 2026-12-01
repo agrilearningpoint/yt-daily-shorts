@@ -987,6 +987,46 @@
     "flash_color": "white"
    },
    "score": 4.0
+  },
+  {
+   "at": "2026-12-01T11:59+00:00",
+   "recipe": {
+    "palette": [
+     "#E50914",
+     "#0B0F1A",
+     "#FFD60A"
+    ],
+    "cut_fx": [
+     "punch"
+    ],
+    "motion": "slow_push",
+    "grade": "broadcast_crisp",
+    "zoom": 1.1,
+    "vignette": true,
+    "ticker": true,
+    "flash_color": "white"
+   },
+   "score": 5.0
+  },
+  {
+   "at": "2026-12-01T12:16+00:00",
+   "recipe": {
+    "palette": [
+     "#E50914",
+     "#0B0F1A",
+     "#FFD60A"
+    ],
+    "cut_fx": [
+     "flash"
+    ],
+    "motion": "kenburns_mix",
+    "grade": "broadcast_crisp",
+    "zoom": 1.18,
+    "vignette": false,
+    "ticker": true,
+    "flash_color": "white"
+   },
+   "score": 5.0
   }
  ],
  "option_scores": {
@@ -999,32 +1039,32 @@
    "n": 4
   },
   "motion=\"kenburns_mix\"": {
-   "sum": 69.0,
-   "n": 13
+   "sum": 74.0,
+   "n": 14
   },
   "grade=\"neutral\"": {
    "sum": 51.0,
    "n": 9
   },
   "zoom=1.1": {
-   "sum": 76.0,
-   "n": 15
+   "sum": 81.0,
+   "n": 16
   },
   "vignette=true": {
-   "sum": 116.0,
-   "n": 23
+   "sum": 121.0,
+   "n": 24
   },
   "ticker=true": {
-   "sum": 221.0,
-   "n": 46
+   "sum": 231.0,
+   "n": 48
   },
   "flash_color=\"white\"": {
-   "sum": 203.0,
-   "n": 43
+   "sum": 213.0,
+   "n": 45
   },
   "palette=[\"#E50914\", \"#0B0F1A\", \"#FFD60A\"]": {
-   "sum": 182.0,
-   "n": 40
+   "sum": 192.0,
+   "n": 42
   },
   "cut_fx=[\"whip\", \"flash\", \"punch\"]": {
    "sum": 5.0,
@@ -1043,8 +1083,8 @@
    "n": 18
   },
   "vignette=false": {
-   "sum": 105.0,
-   "n": 23
+   "sum": 110.0,
+   "n": 24
   },
   "flash_color=\"#FFD60A\"": {
    "sum": 18.0,
@@ -1055,8 +1095,8 @@
    "n": 1
   },
   "zoom=1.18": {
-   "sum": 61.0,
-   "n": 13
+   "sum": 66.0,
+   "n": 14
   },
   "cut_fx=[\"flash\", \"punch\", \"glitch\"]": {
    "sum": 7.0,
@@ -1083,8 +1123,8 @@
    "n": 1
   },
   "motion=\"slow_push\"": {
-   "sum": 65.0,
-   "n": 13
+   "sum": 70.0,
+   "n": 14
   },
   "palette=[\"#FF7A00\", \"#101828\", \"#FFFFFF\"]": {
    "sum": 5.0,
@@ -1103,12 +1143,12 @@
    "n": 11
   },
   "cut_fx=[\"punch\"]": {
-   "sum": 27.0,
-   "n": 6
+   "sum": 32.0,
+   "n": 7
   },
   "cut_fx=[\"flash\"]": {
-   "sum": 55.0,
-   "n": 13
+   "sum": 60.0,
+   "n": 14
   },
   "grade=\"news_crisp\"": {
    "sum": 5.0,
@@ -1119,22 +1159,22 @@
    "n": 8
   },
   "grade=\"broadcast_crisp\"": {
-   "sum": 29.0,
-   "n": 6
+   "sum": 39.0,
+   "n": 8
   }
  },
  "notes": [
-  "Fix tile 0 to start immediately with the main news hook and a striking image instead of plain text graphics.",
-  "Eliminate generic title-card tiles (like date cards and subscribe screens) that waste valuable pacing windows.",
-  "Ensure high visual variety and avoid repetitive text-only background frames across adjacent tiles.",
-  "Ensure every 2-3 second segment features a distinct visual change; avoid identical or near-identical frames consecutively.",
-  "Replace generic or blurry visuals (e.g., foggy road, generic bank illustrations) with specific, high-quality, and engaging imagery relevant to the news.",
-  "Redesign the end screen to either loop seamlessly back to the opening news content or provide a dynamic call-to-action without static repetition.",
   "Eliminate visual repetition: Ensure no two adjacent tiles use the same or very similar images. Use fresh visuals or dynamic motion graphics to keep the short engaging.",
   "Replace generic/irrelevant visuals: Upgrade images like the incorrect date (Tile 2), blurry person (Tile 6), or generic stock photos with specific, high-quality, and directly relevant visuals.",
   "Refine the ending loop: The final tile should be a dynamic call to action or a quick recap, not a static duplicate of the previous 'Like + Subscribe' screen, to create a smoother and more professional loop back to the start.",
   "Replace the blurry or text-heavy intro/outro frames with high-impact, story-relevant visuals.",
   "Avoid repetitive stock footage or map repetitions across consecutive tiles to maintain viewer engagement.",
-  "Ensure caption bars never obstruct faces or key graphic elements in the lower third."
+  "Ensure caption bars never obstruct faces or key graphic elements in the lower third.",
+  "Eliminate consecutive static graphic duplicates (tiles 3-5, 18-19) to maintain visual momentum.",
+  "Replace generic emblems and static logos (tiles 6, 12) with active b-roll footage of subjects.",
+  "Design the final frame to visually seamless-loop back into tile 0 instead of ending on a static CTA card.",
+  "Start with a strong hook on tile 0 instead of a cluttered wide shot with overlapping text.",
+  "Eliminate repeated, generic stock/building filler images across middle tiles to maintain viewer engagement.",
+  "Avoid redundant end cards and looping screens that clutter the final sequence."
  ]
 }
