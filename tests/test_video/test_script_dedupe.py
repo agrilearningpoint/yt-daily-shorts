@@ -64,7 +64,10 @@ def test_same_figure_in_two_stories_is_flagged():
 def test_same_figure_within_one_story_is_emphasis_not_duplication():
     s = _script(
         {"scene_id": "scene_001", "story_id": "s_gdp", "text": "जीडीपी 7.9 प्रतिशत"},
-        {"scene_id": "scene_002", "story_id": "s_gdp", "text": "यही 7.9 प्रतिशत बाजार की उम्मीद से ऊपर है"},
+        {
+            "scene_id": "scene_002", "story_id": "s_gdp",
+            "text": "यही 7.9 प्रतिशत बाजार की उम्मीद से ऊपर है",
+        },
     )
     a = audit_script(s)
     assert not [f for f in a.findings if f.kind == "repeated_figure"]
@@ -112,7 +115,10 @@ def test_hook_that_retells_the_story_is_critical():
     hook = "जीडीपी ग्रोथ 7.9 प्रतिशत और बड़ी खबरें"
     s = _script(
         {"scene_id": "s0", "story_id": "h", "text": hook},
-        {"scene_id": "s1", "story_id": "h", "text": "भारत की जीडीपी ग्रोथ 7.9 प्रतिशत रही जो अनुमान से अधिक है"},
+        {
+            "scene_id": "s1", "story_id": "h",
+            "text": "भारत की जीडीपी ग्रोथ 7.9 प्रतिशत रही जो अनुमान से अधिक है",
+        },
         {"scene_id": "s2", "story_id": "h", "text": "वृद्धि तीसरी तिमाही में मजबूत रही"},
     )
     a = audit_script(s, hook_text=hook)
