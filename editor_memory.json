@@ -1068,6 +1068,26 @@
     "flash_color": "white"
    },
    "score": 6.0
+  },
+  {
+   "at": "2026-12-05T04:30+00:00",
+   "recipe": {
+    "palette": [
+     "#E50914",
+     "#0B0F1A",
+     "#FFD60A"
+    ],
+    "cut_fx": [
+     "whip"
+    ],
+    "motion": "slow_push",
+    "grade": "broadcast_crisp",
+    "zoom": 1.1,
+    "vignette": false,
+    "ticker": true,
+    "flash_color": "white"
+   },
+   "score": 6.0
   }
  ],
  "option_scores": {
@@ -1088,24 +1108,24 @@
    "n": 9
   },
   "zoom=1.1": {
-   "sum": 86.0,
-   "n": 17
+   "sum": 92.0,
+   "n": 18
   },
   "vignette=true": {
    "sum": 127.0,
    "n": 25
   },
   "ticker=true": {
-   "sum": 242.0,
-   "n": 50
+   "sum": 248.0,
+   "n": 51
   },
   "flash_color=\"white\"": {
-   "sum": 224.0,
-   "n": 47
+   "sum": 230.0,
+   "n": 48
   },
   "palette=[\"#E50914\", \"#0B0F1A\", \"#FFD60A\"]": {
-   "sum": 203.0,
-   "n": 44
+   "sum": 209.0,
+   "n": 45
   },
   "cut_fx=[\"whip\", \"flash\", \"punch\"]": {
    "sum": 5.0,
@@ -1124,8 +1144,8 @@
    "n": 18
   },
   "vignette=false": {
-   "sum": 115.0,
-   "n": 25
+   "sum": 121.0,
+   "n": 26
   },
   "flash_color=\"#FFD60A\"": {
    "sum": 18.0,
@@ -1164,8 +1184,8 @@
    "n": 1
   },
   "motion=\"slow_push\"": {
-   "sum": 70.0,
-   "n": 14
+   "sum": 76.0,
+   "n": 15
   },
   "palette=[\"#FF7A00\", \"#101828\", \"#FFFFFF\"]": {
    "sum": 5.0,
@@ -1180,8 +1200,8 @@
    "n": 9
   },
   "cut_fx=[\"whip\"]": {
-   "sum": 50.0,
-   "n": 11
+   "sum": 56.0,
+   "n": 12
   },
   "cut_fx=[\"punch\"]": {
    "sum": 32.0,
@@ -1200,14 +1220,11 @@
    "n": 8
   },
   "grade=\"broadcast_crisp\"": {
-   "sum": 50.0,
-   "n": 10
+   "sum": 56.0,
+   "n": 11
   }
  },
  "notes": [
-  "Eliminate consecutive static graphic duplicates (tiles 3-5, 18-19) to maintain visual momentum.",
-  "Replace generic emblems and static logos (tiles 6, 12) with active b-roll footage of subjects.",
-  "Design the final frame to visually seamless-loop back into tile 0 instead of ending on a static CTA card.",
   "Start with a strong hook on tile 0 instead of a cluttered wide shot with overlapping text.",
   "Eliminate repeated, generic stock/building filler images across middle tiles to maintain viewer engagement.",
   "Avoid redundant end cards and looping screens that clutter the final sequence.",
@@ -1216,6 +1233,9 @@
   "Ensure visuals are varied and directly relevant to each news point without generic placeholders.",
   "Ensure Tile 0 immediately captures the viewer's attention with a strong, high-contrast headline and vibrant image instead of plain date cards.",
   "Eliminate generic stock images and repeating visuals across neighbouring tiles to maintain dynamic storytelling throughout the Short.",
-  "Replace ending generic call-to-action cards (like standard 'Like & Subscribe' overlays on top of blurred background repeats) with a strong visual loopback to the start."
+  "Replace ending generic call-to-action cards (like standard 'Like & Subscribe' overlays on top of blurred background repeats) with a strong visual loopback to the start.",
+  "Avoid using repetitive stock shots of the same building (Supreme Court) across consecutive tiles.",
+  "Ensure the first tile immediately hooks the viewer with a clear headline and dynamic imagery without dead space.",
+  "Eliminate duplicate ending call-to-action tiles to keep the final pacing tight and impactful."
  ]
 }
