@@ -1168,6 +1168,26 @@
     "flash_color": "white"
    },
    "score": 5.0
+  },
+  {
+   "at": "2026-12-09T07:53+00:00",
+   "recipe": {
+    "palette": [
+     "#E50914",
+     "#0B0F1A",
+     "#FFD60A"
+    ],
+    "cut_fx": [
+     "whip"
+    ],
+    "motion": "slow_push",
+    "grade": "broadcast_crisp",
+    "zoom": 1.14,
+    "vignette": false,
+    "ticker": true,
+    "flash_color": "white"
+   },
+   "score": 5.0
   }
  ],
  "option_scores": {
@@ -1196,16 +1216,16 @@
    "n": 28
   },
   "ticker=true": {
-   "sum": 270.0,
-   "n": 55
+   "sum": 275.0,
+   "n": 56
   },
   "flash_color=\"white\"": {
-   "sum": 252.0,
-   "n": 52
+   "sum": 257.0,
+   "n": 53
   },
   "palette=[\"#E50914\", \"#0B0F1A\", \"#FFD60A\"]": {
-   "sum": 231.0,
-   "n": 49
+   "sum": 236.0,
+   "n": 50
   },
   "cut_fx=[\"whip\", \"flash\", \"punch\"]": {
    "sum": 5.0,
@@ -1220,12 +1240,12 @@
    "n": 5
   },
   "zoom=1.14": {
-   "sum": 84.0,
-   "n": 18
+   "sum": 89.0,
+   "n": 19
   },
   "vignette=false": {
-   "sum": 126.0,
-   "n": 27
+   "sum": 131.0,
+   "n": 28
   },
   "flash_color=\"#FFD60A\"": {
    "sum": 18.0,
@@ -1264,8 +1284,8 @@
    "n": 1
   },
   "motion=\"slow_push\"": {
-   "sum": 81.0,
-   "n": 16
+   "sum": 86.0,
+   "n": 17
   },
   "palette=[\"#FF7A00\", \"#101828\", \"#FFFFFF\"]": {
    "sum": 5.0,
@@ -1280,8 +1300,8 @@
    "n": 9
   },
   "cut_fx=[\"whip\"]": {
-   "sum": 67.0,
-   "n": 14
+   "sum": 72.0,
+   "n": 15
   },
   "cut_fx=[\"punch\"]": {
    "sum": 37.0,
@@ -1300,14 +1320,11 @@
    "n": 8
   },
   "grade=\"broadcast_crisp\"": {
-   "sum": 78.0,
-   "n": 15
+   "sum": 83.0,
+   "n": 16
   }
  },
  "notes": [
-  "Tile 0 must start with a hard news hook and anchor/reporter visual instead of a general building shot.",
-  "Remove text-only placeholder titles like 'मार्केट अपडेट' on tiles 1 and 2; replace with active B-roll.",
-  "Ensure final tiles loop seamlessly back into the opening hook for better retention.",
   "Ensure tile 0 features a high-contrast hook headline and sharp subject without generic background noise.",
   "Remove repetitive lower-third placeholders and static stock shots in the middle sequence to maintain visual pacing.",
   "Fix the outro loop so it seamlessly transitions back to the start frame instead of fading to generic subscribe screens.",
@@ -1316,6 +1333,9 @@
   "Replace generic subscribe/outro screens with a clean visual loop that connects directly back to tile 0.",
   "Ensure tile 0 starts directly with the main news hook instead of a government scheme poster.",
   "Replace generic stock images and repeated building shots with active news footage.",
-  "Maintain proper caption placement to avoid overlapping key subjects' faces in every frame."
+  "Maintain proper caption placement to avoid overlapping key subjects' faces in every frame.",
+  "Ensure high visual variety by avoiding repetitive AI-generated street or building illustrations across consecutive tiles.",
+  "Eliminate repetitive branding and generic 'Like & Subscribe' end cards that fail to loop seamlessly back to the opening hook.",
+  "Maintain strict adherence to the 2-3 second visual change rule with distinct, contextually accurate news imagery rather than placeholders."
  ]
 }
