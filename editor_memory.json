@@ -1,28 +1,6 @@
 {
  "runs": [
   {
-   "at": "2026-11-05T17:03",
-   "recipe": {
-    "palette": [
-     "#E50914",
-     "#0B0F1A",
-     "#FFD60A"
-    ],
-    "cut_fx": [
-     "whip",
-     "flash",
-     "punch"
-    ],
-    "motion": "slow_push",
-    "grade": "punchy",
-    "zoom": 1.14,
-    "vignette": false,
-    "ticker": true,
-    "flash_color": "#FFD60A"
-   },
-   "score": null
-  },
-  {
    "at": "2026-11-06T06:16",
    "recipe": {
     "palette": [
@@ -1227,6 +1205,27 @@
     "flash_color": "white"
    },
    "score": 5.0
+  },
+  {
+   "at": "2026-12-13T10:10+00:00",
+   "recipe": {
+    "palette": [
+     "#E50914",
+     "#0B0F1A",
+     "#FFD60A"
+    ],
+    "cut_fx": [
+     "punch",
+     "whip"
+    ],
+    "motion": "slow_push",
+    "grade": "broadcast_crisp",
+    "zoom": 1.14,
+    "vignette": false,
+    "ticker": true,
+    "flash_color": "white"
+   },
+   "score": 4.0
   }
  ],
  "option_scores": {
@@ -1255,16 +1254,16 @@
    "n": 30
   },
   "ticker=true": {
-   "sum": 289.0,
-   "n": 59
+   "sum": 293.0,
+   "n": 60
   },
   "flash_color=\"white\"": {
-   "sum": 271.0,
-   "n": 56
+   "sum": 275.0,
+   "n": 57
   },
   "palette=[\"#E50914\", \"#0B0F1A\", \"#FFD60A\"]": {
-   "sum": 250.0,
-   "n": 53
+   "sum": 254.0,
+   "n": 54
   },
   "cut_fx=[\"whip\", \"flash\", \"punch\"]": {
    "sum": 5.0,
@@ -1279,12 +1278,12 @@
    "n": 5
   },
   "zoom=1.14": {
-   "sum": 93.0,
-   "n": 20
+   "sum": 97.0,
+   "n": 21
   },
   "vignette=false": {
-   "sum": 135.0,
-   "n": 29
+   "sum": 139.0,
+   "n": 30
   },
   "flash_color=\"#FFD60A\"": {
    "sum": 18.0,
@@ -1323,8 +1322,8 @@
    "n": 1
   },
   "motion=\"slow_push\"": {
-   "sum": 90.0,
-   "n": 18
+   "sum": 94.0,
+   "n": 19
   },
   "palette=[\"#FF7A00\", \"#101828\", \"#FFFFFF\"]": {
    "sum": 5.0,
@@ -1335,8 +1334,8 @@
    "n": 1
   },
   "cut_fx=[\"punch\", \"whip\"]": {
-   "sum": 49.0,
-   "n": 10
+   "sum": 53.0,
+   "n": 11
   },
   "cut_fx=[\"whip\"]": {
    "sum": 77.0,
@@ -1359,14 +1358,11 @@
    "n": 8
   },
   "grade=\"broadcast_crisp\"": {
-   "sum": 97.0,
-   "n": 19
+   "sum": 101.0,
+   "n": 20
   }
  },
  "notes": [
-  "Ensure high visual variety by avoiding repetitive AI-generated street or building illustrations across consecutive tiles.",
-  "Eliminate repetitive branding and generic 'Like & Subscribe' end cards that fail to loop seamlessly back to the opening hook.",
-  "Maintain strict adherence to the 2-3 second visual change rule with distinct, contextually accurate news imagery rather than placeholders.",
   "Ensure the first tile uses a dynamic, high-impact news image instead of a plain graphic background.",
   "Eliminate consecutive duplicate tiles and generic stock imagery to maintain visual variety every 2-3 seconds.",
   "Improve final tile composition so the call-to-action seamlessly loops back to the opening hook.",
@@ -1375,6 +1371,9 @@
   "Fix the pacing and avoid lingering static frames to keep viewer retention high.",
   "Remove redundant calendar/date cards (tiles 1, 2) and avoid static stock shots that slow down pacing.",
   "Ensure consecutive tiles do not use identical or nearly identical visuals (e.g., repeating WhatsApp icons in tiles 13 and 14).",
-  "Replace generic end-screen or subscribe loops with a dynamic hook that seamlessly loops back to tile 0."
+  "Replace generic end-screen or subscribe loops with a dynamic hook that seamlessly loops back to tile 0.",
+  "Remove generic stock buildings and repetitive end-screen tiles to keep pacing fast and engaging.",
+  "Ensure tile 0 features an immediate, punchy news hook without empty landscape footage.",
+  "Keep lower third text properly positioned so captions never obstruct faces in the visuals."
  ]
 }
