@@ -1,28 +1,6 @@
 {
  "runs": [
   {
-   "at": "2026-11-06T06:16",
-   "recipe": {
-    "palette": [
-     "#14B8A6",
-     "#0A1F1C",
-     "#FDE047"
-    ],
-    "cut_fx": [
-     "light",
-     "punch",
-     "whip"
-    ],
-    "motion": "kenburns_mix",
-    "grade": "neutral",
-    "zoom": 1.1,
-    "vignette": true,
-    "ticker": true,
-    "flash_color": "white"
-   },
-   "score": 8.0
-  },
-  {
    "at": "2026-11-06T16:35",
    "recipe": {
     "palette": [
@@ -1226,6 +1204,26 @@
     "flash_color": "white"
    },
    "score": 4.0
+  },
+  {
+   "at": "2026-12-14T11:04+00:00",
+   "recipe": {
+    "palette": [
+     "#E50914",
+     "#0B0F1A",
+     "#FFD60A"
+    ],
+    "cut_fx": [
+     "whip"
+    ],
+    "motion": "parallax_pan",
+    "grade": "broadcast_crisp",
+    "zoom": 1.18,
+    "vignette": true,
+    "ticker": true,
+    "flash_color": "white"
+   },
+   "score": 6.0
   }
  ],
  "option_scores": {
@@ -1250,28 +1248,28 @@
    "n": 21
   },
   "vignette=true": {
-   "sum": 154.0,
-   "n": 30
+   "sum": 160.0,
+   "n": 31
   },
   "ticker=true": {
-   "sum": 293.0,
-   "n": 60
+   "sum": 299.0,
+   "n": 61
   },
   "flash_color=\"white\"": {
-   "sum": 275.0,
-   "n": 57
+   "sum": 281.0,
+   "n": 58
   },
   "palette=[\"#E50914\", \"#0B0F1A\", \"#FFD60A\"]": {
-   "sum": 254.0,
-   "n": 54
+   "sum": 260.0,
+   "n": 55
   },
   "cut_fx=[\"whip\", \"flash\", \"punch\"]": {
    "sum": 5.0,
    "n": 1
   },
   "motion=\"parallax_pan\"": {
-   "sum": 66.0,
-   "n": 14
+   "sum": 72.0,
+   "n": 15
   },
   "grade=\"warm_film\"": {
    "sum": 24.0,
@@ -1294,8 +1292,8 @@
    "n": 1
   },
   "zoom=1.18": {
-   "sum": 88.0,
-   "n": 18
+   "sum": 94.0,
+   "n": 19
   },
   "cut_fx=[\"flash\", \"punch\", \"glitch\"]": {
    "sum": 7.0,
@@ -1338,8 +1336,8 @@
    "n": 11
   },
   "cut_fx=[\"whip\"]": {
-   "sum": 77.0,
-   "n": 16
+   "sum": 83.0,
+   "n": 17
   },
   "cut_fx=[\"punch\"]": {
    "sum": 37.0,
@@ -1358,14 +1356,11 @@
    "n": 8
   },
   "grade=\"broadcast_crisp\"": {
-   "sum": 101.0,
-   "n": 20
+   "sum": 107.0,
+   "n": 21
   }
  },
  "notes": [
-  "Ensure the first tile uses a dynamic, high-impact news image instead of a plain graphic background.",
-  "Eliminate consecutive duplicate tiles and generic stock imagery to maintain visual variety every 2-3 seconds.",
-  "Improve final tile composition so the call-to-action seamlessly loops back to the opening hook.",
   "Eliminate repetitive anchor shots and maintain visual variety with active B-roll.",
   "Remove generic stock graphics and ensure every tile directly corresponds to the spoken news point.",
   "Fix the pacing and avoid lingering static frames to keep viewer retention high.",
@@ -1374,6 +1369,9 @@
   "Replace generic end-screen or subscribe loops with a dynamic hook that seamlessly loops back to tile 0.",
   "Remove generic stock buildings and repetitive end-screen tiles to keep pacing fast and engaging.",
   "Ensure tile 0 features an immediate, punchy news hook without empty landscape footage.",
-  "Keep lower third text properly positioned so captions never obstruct faces in the visuals."
+  "Keep lower third text properly positioned so captions never obstruct faces in the visuals.",
+  "Start with tile 0 showing the main incident directly instead of repeating identical frames with duplicate headlines.",
+  "Eliminate generic or duplicate B-roll sequences (like consecutive frames of the same mines or plane images) to maintain pace.",
+  "Ensure the final loop frames visually connect back to the opening hook without abrupt cuts or generic CTA endings."
  ]
 }
