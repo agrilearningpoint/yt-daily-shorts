@@ -1,28 +1,6 @@
 {
  "runs": [
   {
-   "at": "2026-11-08T05:59",
-   "recipe": {
-    "palette": [
-     "#14B8A6",
-     "#0A1F1C",
-     "#FDE047"
-    ],
-    "cut_fx": [
-     "flash",
-     "punch",
-     "glitch"
-    ],
-    "motion": "kenburns_in",
-    "grade": "cool_studio",
-    "zoom": 1.1,
-    "vignette": false,
-    "ticker": true,
-    "flash_color": "#FFD60A"
-   },
-   "score": 7.0
-  },
-  {
    "at": "2026-11-08T09:02",
    "recipe": {
     "palette": [
@@ -1221,6 +1199,26 @@
     "flash_color": "white"
    },
    "score": null
+  },
+  {
+   "at": "2026-12-16T10:27+00:00",
+   "recipe": {
+    "palette": [
+     "#E50914",
+     "#0B0F1A",
+     "#FFD60A"
+    ],
+    "cut_fx": [
+     "whip"
+    ],
+    "motion": "slow_push",
+    "grade": "broadcast_crisp",
+    "zoom": 1.14,
+    "vignette": false,
+    "ticker": true,
+    "flash_color": "white"
+   },
+   "score": 6.0
   }
  ],
  "option_scores": {
@@ -1249,16 +1247,16 @@
    "n": 31
   },
   "ticker=true": {
-   "sum": 304.0,
-   "n": 62
+   "sum": 310.0,
+   "n": 63
   },
   "flash_color=\"white\"": {
-   "sum": 286.0,
-   "n": 59
+   "sum": 292.0,
+   "n": 60
   },
   "palette=[\"#E50914\", \"#0B0F1A\", \"#FFD60A\"]": {
-   "sum": 265.0,
-   "n": 56
+   "sum": 271.0,
+   "n": 57
   },
   "cut_fx=[\"whip\", \"flash\", \"punch\"]": {
    "sum": 5.0,
@@ -1273,12 +1271,12 @@
    "n": 5
   },
   "zoom=1.14": {
-   "sum": 102.0,
-   "n": 22
+   "sum": 108.0,
+   "n": 23
   },
   "vignette=false": {
-   "sum": 144.0,
-   "n": 31
+   "sum": 150.0,
+   "n": 32
   },
   "flash_color=\"#FFD60A\"": {
    "sum": 18.0,
@@ -1317,8 +1315,8 @@
    "n": 1
   },
   "motion=\"slow_push\"": {
-   "sum": 99.0,
-   "n": 20
+   "sum": 105.0,
+   "n": 21
   },
   "palette=[\"#FF7A00\", \"#101828\", \"#FFFFFF\"]": {
    "sum": 5.0,
@@ -1333,8 +1331,8 @@
    "n": 11
   },
   "cut_fx=[\"whip\"]": {
-   "sum": 83.0,
-   "n": 17
+   "sum": 89.0,
+   "n": 18
   },
   "cut_fx=[\"punch\"]": {
    "sum": 42.0,
@@ -1353,14 +1351,11 @@
    "n": 8
   },
   "grade=\"broadcast_crisp\"": {
-   "sum": 112.0,
-   "n": 22
+   "sum": 118.0,
+   "n": 23
   }
  },
  "notes": [
-  "Remove redundant calendar/date cards (tiles 1, 2) and avoid static stock shots that slow down pacing.",
-  "Ensure consecutive tiles do not use identical or nearly identical visuals (e.g., repeating WhatsApp icons in tiles 13 and 14).",
-  "Replace generic end-screen or subscribe loops with a dynamic hook that seamlessly loops back to tile 0.",
   "Remove generic stock buildings and repetitive end-screen tiles to keep pacing fast and engaging.",
   "Ensure tile 0 features an immediate, punchy news hook without empty landscape footage.",
   "Keep lower third text properly positioned so captions never obstruct faces in the visuals.",
@@ -1369,6 +1364,9 @@
   "Ensure the final loop frames visually connect back to the opening hook without abrupt cuts or generic CTA endings.",
   "Remove abstract graphic logo cards from the hook (tile 0-2) and start directly with strong news visuals.",
   "Avoid repetitive consecutive frames featuring the exact same person portrait with minimal changes (tiles 17-20).",
-  "Ensure the ending tiles loop back seamlessly to the hook instead of fading into generic subscribe screens."
+  "Ensure the ending tiles loop back seamlessly to the hook instead of fading into generic subscribe screens.",
+  "Avoid using generic stock calendar and document graphics that look like placeholder screens.",
+  "Ensure high visual variety in every transition instead of repeating similar document close-ups.",
+  "Fix the outro sequence so it transitions smoothly back into the opening hook for a seamless loop."
  ]
 }
