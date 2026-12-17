@@ -1,50 +1,6 @@
 {
  "runs": [
   {
-   "at": "2026-11-08T09:02",
-   "recipe": {
-    "palette": [
-     "#7C3AED",
-     "#120B2E",
-     "#FACC15"
-    ],
-    "cut_fx": [
-     "light",
-     "punch",
-     "whip"
-    ],
-    "motion": "parallax_pan",
-    "grade": "punchy",
-    "zoom": 1.14,
-    "vignette": true,
-    "ticker": true,
-    "flash_color": "white"
-   },
-   "score": 6.0
-  },
-  {
-   "at": "2026-11-08T10:17",
-   "recipe": {
-    "palette": [
-     "#E50914",
-     "#0B0F1A",
-     "#FFD60A"
-    ],
-    "cut_fx": [
-     "glitch",
-     "whip",
-     "flash"
-    ],
-    "motion": "slow_push",
-    "grade": "cool_studio",
-    "zoom": 1.1,
-    "vignette": false,
-    "ticker": true,
-    "flash_color": "#FFD60A"
-   },
-   "score": 6.0
-  },
-  {
    "at": "2026-11-08T10:53",
    "recipe": {
     "palette": [
@@ -1219,6 +1175,47 @@
     "flash_color": "white"
    },
    "score": 6.0
+  },
+  {
+   "at": "2026-12-17T03:22+00:00",
+   "recipe": {
+    "palette": [
+     "#E50914",
+     "#0B0F1A",
+     "#FFD60A"
+    ],
+    "cut_fx": [
+     "punch",
+     "whip"
+    ],
+    "motion": "kenburns_mix",
+    "grade": "broadcast_crisp",
+    "zoom": 1.18,
+    "vignette": true,
+    "ticker": true,
+    "flash_color": "white"
+   },
+   "score": 6.0
+  },
+  {
+   "at": "2026-12-17T03:38+00:00",
+   "recipe": {
+    "palette": [
+     "#E50914",
+     "#0B0F1A",
+     "#FFD60A"
+    ],
+    "cut_fx": [
+     "flash"
+    ],
+    "motion": "parallax_pan",
+    "grade": "broadcast_crisp",
+    "zoom": 1.14,
+    "vignette": false,
+    "ticker": true,
+    "flash_color": "white"
+   },
+   "score": 5.0
   }
  ],
  "option_scores": {
@@ -1231,8 +1228,8 @@
    "n": 4
   },
   "motion=\"kenburns_mix\"": {
-   "sum": 85.0,
-   "n": 16
+   "sum": 91.0,
+   "n": 17
   },
   "grade=\"neutral\"": {
    "sum": 51.0,
@@ -1243,40 +1240,40 @@
    "n": 21
   },
   "vignette=true": {
-   "sum": 160.0,
-   "n": 31
+   "sum": 166.0,
+   "n": 32
   },
   "ticker=true": {
-   "sum": 310.0,
-   "n": 63
+   "sum": 321.0,
+   "n": 65
   },
   "flash_color=\"white\"": {
-   "sum": 292.0,
-   "n": 60
+   "sum": 303.0,
+   "n": 62
   },
   "palette=[\"#E50914\", \"#0B0F1A\", \"#FFD60A\"]": {
-   "sum": 271.0,
-   "n": 57
+   "sum": 282.0,
+   "n": 59
   },
   "cut_fx=[\"whip\", \"flash\", \"punch\"]": {
    "sum": 5.0,
    "n": 1
   },
   "motion=\"parallax_pan\"": {
-   "sum": 72.0,
-   "n": 15
+   "sum": 77.0,
+   "n": 16
   },
   "grade=\"warm_film\"": {
    "sum": 24.0,
    "n": 5
   },
   "zoom=1.14": {
-   "sum": 108.0,
-   "n": 23
+   "sum": 113.0,
+   "n": 24
   },
   "vignette=false": {
-   "sum": 150.0,
-   "n": 32
+   "sum": 155.0,
+   "n": 33
   },
   "flash_color=\"#FFD60A\"": {
    "sum": 18.0,
@@ -1287,8 +1284,8 @@
    "n": 1
   },
   "zoom=1.18": {
-   "sum": 94.0,
-   "n": 19
+   "sum": 100.0,
+   "n": 20
   },
   "cut_fx=[\"flash\", \"punch\", \"glitch\"]": {
    "sum": 7.0,
@@ -1327,8 +1324,8 @@
    "n": 1
   },
   "cut_fx=[\"punch\", \"whip\"]": {
-   "sum": 53.0,
-   "n": 11
+   "sum": 59.0,
+   "n": 12
   },
   "cut_fx=[\"whip\"]": {
    "sum": 89.0,
@@ -1339,8 +1336,8 @@
    "n": 9
   },
   "cut_fx=[\"flash\"]": {
-   "sum": 76.0,
-   "n": 17
+   "sum": 81.0,
+   "n": 18
   },
   "grade=\"news_crisp\"": {
    "sum": 5.0,
@@ -1351,22 +1348,22 @@
    "n": 8
   },
   "grade=\"broadcast_crisp\"": {
-   "sum": 118.0,
-   "n": 23
+   "sum": 129.0,
+   "n": 25
   }
  },
  "notes": [
-  "Remove generic stock buildings and repetitive end-screen tiles to keep pacing fast and engaging.",
-  "Ensure tile 0 features an immediate, punchy news hook without empty landscape footage.",
-  "Keep lower third text properly positioned so captions never obstruct faces in the visuals.",
-  "Start with tile 0 showing the main incident directly instead of repeating identical frames with duplicate headlines.",
-  "Eliminate generic or duplicate B-roll sequences (like consecutive frames of the same mines or plane images) to maintain pace.",
-  "Ensure the final loop frames visually connect back to the opening hook without abrupt cuts or generic CTA endings.",
   "Remove abstract graphic logo cards from the hook (tile 0-2) and start directly with strong news visuals.",
   "Avoid repetitive consecutive frames featuring the exact same person portrait with minimal changes (tiles 17-20).",
   "Ensure the ending tiles loop back seamlessly to the hook instead of fading into generic subscribe screens.",
   "Avoid using generic stock calendar and document graphics that look like placeholder screens.",
   "Ensure high visual variety in every transition instead of repeating similar document close-ups.",
-  "Fix the outro sequence so it transitions smoothly back into the opening hook for a seamless loop."
+  "Fix the outro sequence so it transitions smoothly back into the opening hook for a seamless loop.",
+  "Replace generic graphic charts and repeated screens with direct ground footage of the actual news events.",
+  "Ensure the final concluding tiles loop back smoothly to match the visual style of tile 0 without abrupt cuts.",
+  "Enlarge the primary Hindi headline font on tile 0 to instantly grab attention in the vertical feed.",
+  "Avoid using generic calendar/date graphics as standalone hero shots.",
+  "Ensure high contrast and non-repetitive cutaways between consecutive frames.",
+  "Eliminate static call-to-action screens that drag down pacing at the end."
  ]
 }
