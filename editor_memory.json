@@ -1,28 +1,6 @@
 {
  "runs": [
   {
-   "at": "2026-11-08T11:08",
-   "recipe": {
-    "palette": [
-     "#7C3AED",
-     "#120B2E",
-     "#FACC15"
-    ],
-    "cut_fx": [
-     "dip",
-     "punch",
-     "light"
-    ],
-    "motion": "kenburns_mix",
-    "grade": "neutral",
-    "zoom": 1.1,
-    "vignette": false,
-    "ticker": true,
-    "flash_color": "white"
-   },
-   "score": 6.0
-  },
-  {
    "at": "2026-11-08T16:43",
    "recipe": {
     "palette": [
@@ -1215,6 +1193,26 @@
     "flash_color": "white"
    },
    "score": 4.0
+  },
+  {
+   "at": "2026-12-19T02:21+00:00",
+   "recipe": {
+    "palette": [
+     "#E50914",
+     "#0B0F1A",
+     "#FFD60A"
+    ],
+    "cut_fx": [
+     "punch"
+    ],
+    "motion": "slow_push",
+    "grade": "broadcast_crisp",
+    "zoom": 1.14,
+    "vignette": false,
+    "ticker": true,
+    "flash_color": "white"
+   },
+   "score": 6.0
   }
  ],
  "option_scores": {
@@ -1243,16 +1241,16 @@
    "n": 33
   },
   "ticker=true": {
-   "sum": 325.0,
-   "n": 66
+   "sum": 331.0,
+   "n": 67
   },
   "flash_color=\"white\"": {
-   "sum": 307.0,
-   "n": 63
+   "sum": 313.0,
+   "n": 64
   },
   "palette=[\"#E50914\", \"#0B0F1A\", \"#FFD60A\"]": {
-   "sum": 286.0,
-   "n": 60
+   "sum": 292.0,
+   "n": 61
   },
   "cut_fx=[\"whip\", \"flash\", \"punch\"]": {
    "sum": 5.0,
@@ -1267,12 +1265,12 @@
    "n": 5
   },
   "zoom=1.14": {
-   "sum": 113.0,
-   "n": 24
+   "sum": 119.0,
+   "n": 25
   },
   "vignette=false": {
-   "sum": 155.0,
-   "n": 33
+   "sum": 161.0,
+   "n": 34
   },
   "flash_color=\"#FFD60A\"": {
    "sum": 18.0,
@@ -1311,8 +1309,8 @@
    "n": 1
   },
   "motion=\"slow_push\"": {
-   "sum": 105.0,
-   "n": 21
+   "sum": 111.0,
+   "n": 22
   },
   "palette=[\"#FF7A00\", \"#101828\", \"#FFFFFF\"]": {
    "sum": 5.0,
@@ -1331,8 +1329,8 @@
    "n": 18
   },
   "cut_fx=[\"punch\"]": {
-   "sum": 42.0,
-   "n": 9
+   "sum": 48.0,
+   "n": 10
   },
   "cut_fx=[\"flash\"]": {
    "sum": 81.0,
@@ -1347,14 +1345,11 @@
    "n": 8
   },
   "grade=\"broadcast_crisp\"": {
-   "sum": 133.0,
-   "n": 26
+   "sum": 139.0,
+   "n": 27
   }
  },
  "notes": [
-  "Avoid using generic stock calendar and document graphics that look like placeholder screens.",
-  "Ensure high visual variety in every transition instead of repeating similar document close-ups.",
-  "Fix the outro sequence so it transitions smoothly back into the opening hook for a seamless loop.",
   "Replace generic graphic charts and repeated screens with direct ground footage of the actual news events.",
   "Ensure the final concluding tiles loop back smoothly to match the visual style of tile 0 without abrupt cuts.",
   "Enlarge the primary Hindi headline font on tile 0 to instantly grab attention in the vertical feed.",
@@ -1363,6 +1358,9 @@
   "Eliminate static call-to-action screens that drag down pacing at the end.",
   "Tile 0 uses a generic party hand symbol instead of a hard-hitting news image or strong hook for the opening frame.",
   "Avoid repetitive static branding screens or repetitive 'Like & Subscribe' graphics across multiple consecutive ending tiles (tiles 24 to 27).",
-  "Maintain strict visual variety and pacing every 2-3 seconds without duplicating graphic templates or reusing similar stock cutaways."
+  "Maintain strict visual variety and pacing every 2-3 seconds without duplicating graphic templates or reusing similar stock cutaways.",
+  "Tile 0 misses a bold, readable headline hook for the viewer.",
+  "Eliminate repetitive stock background images across consecutive tiles (like tiles 2 to 5).",
+  "Remove generic CTA outro loops (tiles 24 to 27) and keep content concise."
  ]
 }
