@@ -1,26 +1,6 @@
 {
  "runs": [
   {
-   "at": "2026-11-11T22:51",
-   "recipe": {
-    "palette": [
-     "#E50914",
-     "#0B0F1A",
-     "#FFD60A"
-    ],
-    "cut_fx": [
-     "flash"
-    ],
-    "motion": "slow_push",
-    "grade": "cool_studio",
-    "zoom": 1.1,
-    "vignette": false,
-    "ticker": true,
-    "flash_color": "white"
-   },
-   "score": 5.0
-  },
-  {
    "at": "2026-11-13T00:48",
    "recipe": {
     "palette": [
@@ -1213,6 +1193,26 @@
     "flash_color": "white"
    },
    "score": 6.0
+  },
+  {
+   "at": "2026-12-21T11:50+00:00",
+   "recipe": {
+    "palette": [
+     "#00B4D8",
+     "#020617",
+     "#FFE66D"
+    ],
+    "cut_fx": [
+     "whip"
+    ],
+    "motion": "parallax_pan",
+    "grade": "broadcast_crisp",
+    "zoom": 1.14,
+    "vignette": false,
+    "ticker": false,
+    "flash_color": "white"
+   },
+   "score": 6.0
   }
  ],
  "option_scores": {
@@ -1245,8 +1245,8 @@
    "n": 70
   },
   "flash_color=\"white\"": {
-   "sum": 363.0,
-   "n": 73
+   "sum": 369.0,
+   "n": 74
   },
   "palette=[\"#E50914\", \"#0B0F1A\", \"#FFD60A\"]": {
    "sum": 309.0,
@@ -1257,20 +1257,20 @@
    "n": 1
   },
   "motion=\"parallax_pan\"": {
-   "sum": 87.0,
-   "n": 18
+   "sum": 93.0,
+   "n": 19
   },
   "grade=\"warm_film\"": {
    "sum": 24.0,
    "n": 5
   },
   "zoom=1.14": {
-   "sum": 140.0,
-   "n": 29
+   "sum": 146.0,
+   "n": 30
   },
   "vignette=false": {
-   "sum": 182.0,
-   "n": 38
+   "sum": 188.0,
+   "n": 39
   },
   "flash_color=\"#FFD60A\"": {
    "sum": 18.0,
@@ -1325,8 +1325,8 @@
    "n": 16
   },
   "cut_fx=[\"whip\"]": {
-   "sum": 110.0,
-   "n": 22
+   "sum": 116.0,
+   "n": 23
   },
   "cut_fx=[\"punch\"]": {
    "sum": 48.0,
@@ -1345,22 +1345,19 @@
    "n": 8
   },
   "grade=\"broadcast_crisp\"": {
-   "sum": 189.0,
-   "n": 36
+   "sum": 195.0,
+   "n": 37
   },
   "palette=[\"#00B4D8\", \"#020617\", \"#FFE66D\"]": {
-   "sum": 33.0,
-   "n": 6
+   "sum": 39.0,
+   "n": 7
   },
   "ticker=false": {
-   "sum": 33.0,
-   "n": 6
+   "sum": 39.0,
+   "n": 7
   }
  },
  "notes": [
-  "Start immediately with an engaging photo and readable headline on tile 0 instead of static calendar or generic graphics.",
-  "Ensure high visual variety and avoid repeating identical or blurry video frames across consecutive tiles.",
-  "Improve caption placement and contrast so text never overlaps faces and remains easily readable.",
   "Ensure tile 0 hooks instantly with a dynamic headline and strong imagery instead of abstract calendar graphics.",
   "Replace generic stock graphics and repeating text templates (like Panchang and Rashifal) with active news visuals.",
   "Maintain high visual variety and remove redundant end-cards that do not seamlessly loop back to the start.",
@@ -1369,6 +1366,9 @@
   "Maintain a fast-paced visual variety and eliminate static like/subscribe ending loops.",
   "Avoid repetitive static close-ups of the same person across consecutive frames like tiles 3 and 4.",
   "Ensure B-roll graphics (like gold or maps) are crisp and directly relevant to the voiceover.",
-  "Check text placement on the final looping tiles so headlines don't overlap with critical subject areas."
+  "Check text placement on the final looping tiles so headlines don't overlap with critical subject areas.",
+  "Tile 0 starts correctly with a strong hook headline and subject, avoiding generic intro cards.",
+  "Remove redundant date title cards (like tile 1) and generic building architectural filler shots.",
+  "Fix the looping ending sequence (tiles 21-23) to avoid repeating the subscribe overlay excessively."
  ]
 }
