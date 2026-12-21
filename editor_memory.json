@@ -1,46 +1,6 @@
 {
  "runs": [
   {
-   "at": "2026-11-08T17:33",
-   "recipe": {
-    "palette": [
-     "#E50914",
-     "#0B0F1A",
-     "#FFD60A"
-    ],
-    "cut_fx": [
-     "whip"
-    ],
-    "motion": "kenburns_mix",
-    "grade": "warm_film",
-    "zoom": 1.18,
-    "vignette": false,
-    "ticker": true,
-    "flash_color": "white"
-   },
-   "score": 6.0
-  },
-  {
-   "at": "2026-11-09T06:01",
-   "recipe": {
-    "palette": [
-     "#E50914",
-     "#0B0F1A",
-     "#FFD60A"
-    ],
-    "cut_fx": [
-     "punch"
-    ],
-    "motion": "slow_push",
-    "grade": "neutral",
-    "zoom": 1.1,
-    "vignette": true,
-    "ticker": true,
-    "flash_color": "white"
-   },
-   "score": 6.0
-  },
-  {
    "at": "2026-11-10T04:15",
    "recipe": {
     "palette": [
@@ -1213,6 +1173,46 @@
     "flash_color": "white"
    },
    "score": 6.0
+  },
+  {
+   "at": "2026-12-21T02:10+00:00",
+   "recipe": {
+    "palette": [
+     "#E50914",
+     "#0B0F1A",
+     "#FFD60A"
+    ],
+    "cut_fx": [
+     "whip"
+    ],
+    "motion": "parallax_pan",
+    "grade": "broadcast_crisp",
+    "zoom": 1.14,
+    "vignette": false,
+    "ticker": true,
+    "flash_color": "white"
+   },
+   "score": 6.0
+  },
+  {
+   "at": "2026-12-21T02:20+00:00",
+   "recipe": {
+    "palette": [
+     "#E50914",
+     "#0B0F1A",
+     "#FFD60A"
+    ],
+    "cut_fx": [
+     "flash"
+    ],
+    "motion": "kenburns_mix",
+    "grade": "broadcast_crisp",
+    "zoom": 1.1,
+    "vignette": true,
+    "ticker": true,
+    "flash_color": "white"
+   },
+   "score": 5.0
   }
  ],
  "option_scores": {
@@ -1225,52 +1225,52 @@
    "n": 4
   },
   "motion=\"kenburns_mix\"": {
-   "sum": 95.0,
-   "n": 18
+   "sum": 100.0,
+   "n": 19
   },
   "grade=\"neutral\"": {
    "sum": 51.0,
    "n": 9
   },
   "zoom=1.1": {
-   "sum": 118.0,
-   "n": 23
+   "sum": 123.0,
+   "n": 24
   },
   "vignette=true": {
-   "sum": 176.0,
-   "n": 34
+   "sum": 181.0,
+   "n": 35
   },
   "ticker=true": {
-   "sum": 337.0,
-   "n": 68
+   "sum": 348.0,
+   "n": 70
   },
   "flash_color=\"white\"": {
-   "sum": 319.0,
-   "n": 65
+   "sum": 330.0,
+   "n": 67
   },
   "palette=[\"#E50914\", \"#0B0F1A\", \"#FFD60A\"]": {
-   "sum": 298.0,
-   "n": 62
+   "sum": 309.0,
+   "n": 64
   },
   "cut_fx=[\"whip\", \"flash\", \"punch\"]": {
    "sum": 5.0,
    "n": 1
   },
   "motion=\"parallax_pan\"": {
-   "sum": 77.0,
-   "n": 16
+   "sum": 83.0,
+   "n": 17
   },
   "grade=\"warm_film\"": {
    "sum": 24.0,
    "n": 5
   },
   "zoom=1.14": {
-   "sum": 119.0,
-   "n": 25
+   "sum": 125.0,
+   "n": 26
   },
   "vignette=false": {
-   "sum": 161.0,
-   "n": 34
+   "sum": 167.0,
+   "n": 35
   },
   "flash_color=\"#FFD60A\"": {
    "sum": 18.0,
@@ -1325,16 +1325,16 @@
    "n": 14
   },
   "cut_fx=[\"whip\"]": {
-   "sum": 89.0,
-   "n": 18
+   "sum": 95.0,
+   "n": 19
   },
   "cut_fx=[\"punch\"]": {
    "sum": 48.0,
    "n": 10
   },
   "cut_fx=[\"flash\"]": {
-   "sum": 81.0,
-   "n": 18
+   "sum": 86.0,
+   "n": 19
   },
   "grade=\"news_crisp\"": {
    "sum": 5.0,
@@ -1345,22 +1345,22 @@
    "n": 8
   },
   "grade=\"broadcast_crisp\"": {
-   "sum": 145.0,
-   "n": 28
+   "sum": 156.0,
+   "n": 30
   }
  },
  "notes": [
-  "Avoid using generic calendar/date graphics as standalone hero shots.",
-  "Ensure high contrast and non-repetitive cutaways between consecutive frames.",
-  "Eliminate static call-to-action screens that drag down pacing at the end.",
-  "Tile 0 uses a generic party hand symbol instead of a hard-hitting news image or strong hook for the opening frame.",
-  "Avoid repetitive static branding screens or repetitive 'Like & Subscribe' graphics across multiple consecutive ending tiles (tiles 24 to 27).",
-  "Maintain strict visual variety and pacing every 2-3 seconds without duplicating graphic templates or reusing similar stock cutaways.",
   "Tile 0 misses a bold, readable headline hook for the viewer.",
   "Eliminate repetitive stock background images across consecutive tiles (like tiles 2 to 5).",
   "Remove generic CTA outro loops (tiles 24 to 27) and keep content concise.",
   "Start with a stronger hook on tile 0 featuring a clear, large headline instead of dark introductory frames.",
   "Remove repetitive or generic stock building shots and replace them with story-specific dynamic visuals.",
-  "Ensure the final frames actively loop back to the opening visual for better viewer retention."
+  "Ensure the final frames actively loop back to the opening visual for better viewer retention.",
+  "Remove duplicate tiles 3 and 4 to maintain fast-paced visual variety every 2-3 seconds.",
+  "Ensure the first tile uses a stronger, more engaging news image instead of a generic date graphic.",
+  "Avoid repeating identical text overlays across consecutive frames.",
+  "Ensure tile 0 starts with a clear, readable headline and a strong graphic instead of a blurry motion frame.",
+  "Remove excessive blurred background templates and generic stock visuals to maintain high visual interest.",
+  "Fix the looping structure so the final tiles do not abruptly switch to generic subscribe slates without narrative relevance."
  ]
 }
