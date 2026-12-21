@@ -1439,7 +1439,7 @@ class VideoProducerAgent(BaseAgent):
                 width=self.renderer.width,
                 height=self.renderer.height,
                 font_size=70,
-                y_center=1340,
+                y_center=1295,
             )
         except Exception as exc:
             self.logger.warning("PIL caption cue generation failed, falling back to ASS: %s", exc)

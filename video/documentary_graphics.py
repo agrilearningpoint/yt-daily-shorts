@@ -208,11 +208,11 @@ def compose_documentary_overlay(
         src_extra = 38 if has_src else 0
         box_h = len(lines) * line_h + 40 + src_extra
         # Cleanly positioned below captions (~y=1300) and above YouTube Shorts UI chrome (~y=1760)
-        box_y = 1710 - box_h
+        box_y = 1564 - box_h
 
         # Subtle drop shadow
         d.rounded_rectangle(
-            [48, box_y + 8, W - 40, box_y + box_h + 8],
+            [48, box_y + 4, W - 40, box_y + box_h + 4],
             radius=22,
             fill=(0, 0, 0, 130),
         )
