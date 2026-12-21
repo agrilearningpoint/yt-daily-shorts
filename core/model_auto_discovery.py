@@ -19,7 +19,6 @@ PREFERRED_PREFIXES = (
     "qwen/",
     "openai/gpt-oss",
     "meta-llama/",
-    "dots-studio/",
 )
 
 

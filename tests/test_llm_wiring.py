@@ -107,29 +107,59 @@ def test_provider_order_drops_ollama_and_keeps_mistral():
 
     order = LLMConfig().provider_order
     assert "ollama" not in order  # free tier is HTTP 402 — pure latency
-    assert "mistral" in order  # 2 RPM / 40K TPM free tier works
-    assert order.index("agnes") < order.index("openrouter")  # uncapped before the 50/day tier
+    assert order == ["gemini", "mistral", "groq", "openrouter", "nvidia", "agnes"]
 
 
 def test_settings_models_are_the_probed_ones():
     import yaml
     from pathlib import Path
 
-    cfg = yaml.safe_load(Path("config/settings.yaml").read_text())["llm"]
+    root = yaml.safe_load(Path("config/settings.yaml").read_text())
+    cfg = root["llm"]
     models = cfg["models"]
-    # latest free flagship first, flash-lite (500 RPD) as the volume workhorse
-    assert models["gemini"][0] == "gemini-3.8-flash"
-    assert models["gemini"][1] == "gemini-3.5-flash-lite"
-    assert "gemini-3.1-flash-lite" in models["gemini"]
-    # mistral-small/medium are capped at 0 req/min on the free tier
-    assert not any("small" in m or "medium" in m for m in models["mistral"])
-    assert models["mistral"][0] == "ministral-14b-latest"
-    # inkling is 403 (agentic-harness only); every listed id was probed 200
-    assert not any("inkling" in m for m in models["openrouter"])
-    assert all(m.endswith(":free") for m in models["openrouter"])
+    assert cfg["provider_order"] == ["gemini", "mistral", "groq", "openrouter", "nvidia", "agnes"]
+    # Gemini: retiring 3.6-flash and 3.7-flash removed
+    assert models["gemini"] == [
+        "gemini-3.8-flash",
+        "gemini-4-hydrogen",
+        "gemini-3.5-flash",
+        "gemini-3.5-flash-lite",
+        "gemini-3.1-flash-lite",
+    ]
+    assert not any("3.6" in m or "3.7" in m for m in models["gemini"])
+    # Mistral: -latest aliases only (open-mistral-nemo removed)
+    assert models["mistral"] == [
+        "mistral-large-latest",
+        "mistral-small-latest",
+        "ministral-14b-latest",
+        "ministral-8b-latest",
+    ]
+    assert "open-mistral-nemo" not in models["mistral"]
+    # Groq
+    assert models["groq"] == [
+        "openai/gpt-oss-120b",
+        "qwen/qwen3.8-27b",
+        "openai/gpt-oss-20b",
+    ]
+    # OpenRouter: official free auto-router + verified free fallback
+    assert models["openrouter"] == [
+        "openrouter/free",
+        "nvidia/nemotron-3-ultra-550b-a55b:free",
+    ]
+    assert not any("dots-studio" in m or "inkling" in m for m in models["openrouter"])
+    # NVIDIA & Agnes
+    assert models["nvidia"] == [
+        "nvidia/nemotron-3-ultra-550b-a55b",
+        "nvidia/nemotron-3.5-bolt-e4b",
+        "nvidia/nemotron-3.5-decision-8b",
+    ]
+    assert models["agnes"] == ["agnes-2.5-flash"]
     assert models["ollama"] == []
-    # nvidia deepseek-v4.1-flash hung in CI (ReadTimeout) — one model is enough
-    assert all("deepseek" not in m for m in models["nvidia"])
+    # TTS: retiring gemini-2.5-flash-preview-tts removed
+    assert root["tts"]["gemini_models"] == [
+        "gemini-3.8-flash-tts",
+        "gemini-3.8-flash-lite-tts",
+    ]
 
 
 def test_transport_timeout_rotates_to_the_next_key():

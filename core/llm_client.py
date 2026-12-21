@@ -570,6 +570,10 @@ _EXCLUDE = (
     "reward",
     "nemoguard",
     "-pro",
+    "gemini-3.6",
+    "gemini-3.7",
+    "open-mistral-nemo",
+    "dots-studio",
 )
 _PREFER = {
     "gemini": ("flash",),

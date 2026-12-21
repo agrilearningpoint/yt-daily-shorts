@@ -15,24 +15,50 @@ general:
   debug: false
 
 llm:
-  provider_order: ["gemini", "mistral", "groq", "agnes", "nvidia", "openrouter"]
+  provider_order: ["gemini", "mistral", "groq", "openrouter", "nvidia", "agnes"]
   models:
-    gemini: ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.6-flash", "auto-free"]
-    mistral: ["ministral-14b-latest", "open-mistral-nemo", "auto-free"]
-    groq: ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b", "auto-free"]
-    agnes: ["agnes-2.5-flash"]
-    nvidia: ["nvidia/nemotron-3-ultra-550b-a55b", "auto-free"]
+    # Retiring gemini-3.6-flash & gemini-3.7-flash removed
+    gemini:
+      - "gemini-3.8-flash"
+      - "gemini-4-hydrogen"
+      - "gemini-3.5-flash"
+      - "gemini-3.5-flash-lite"
+      - "gemini-3.1-flash-lite"
+    # '-latest' aliases auto-route (open-mistral-nemo removed)
+    mistral:
+      - "mistral-large-latest"
+      - "mistral-small-latest"
+      - "ministral-14b-latest"
+      - "ministral-8b-latest"
+    groq:
+      - "openai/gpt-oss-120b"
+      - "qwen/qwen3.8-27b"
+      - "openai/gpt-oss-20b"
+    # Official OpenRouter free auto-router + verified free fallback
     openrouter:
-      - "auto:free"
+      - "openrouter/free"
       - "nvidia/nemotron-3-ultra-550b-a55b:free"
-      - "nvidia/nemotron-3.5-lightning:free"
-      - "dots-studio/dots-3-note-preview:free"
-      - "liquid/lfm-3-1.7b:free"
-      - "recursive/flint-v1.0:free"
+    nvidia:
+      - "nvidia/nemotron-3-ultra-550b-a55b"
+      - "nvidia/nemotron-3.5-bolt-e4b"
+      - "nvidia/nemotron-3.5-decision-8b"
+    agnes:
+      - "agnes-2.5-flash"
     ollama: []
   tiers:
     quality:
-      gemini: ["gemini-3.8-flash", "gemini-3.5-flash-lite"]
+      gemini: ["gemini-3.8-flash", "gemini-4-hydrogen"]
+      mistral: ["mistral-large-latest"]
+      groq: ["openai/gpt-oss-120b"]
+      nvidia: ["nvidia/nemotron-3-ultra-550b-a55b"]
+    fast:
+      gemini: ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]
+      mistral: ["mistral-small-latest"]
+      groq: ["openai/gpt-oss-20b"]
+      nvidia: ["nvidia/nemotron-3.5-bolt-e4b"]
+      agnes: ["agnes-2.5-flash"]
+    vision:
+      nvidia: ["nvidia/nemotron-3.5-super-vl-120b-a12b"]
   max_keys_per_provider: 10
   temperature: 0.7
   max_tokens: 12000
@@ -75,7 +101,7 @@ editorial_calendar:
 
 tts:
   provider_order: ["edge", "gemini"]
-  gemini_models: ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts", "gemini-2.5-flash-preview-tts"]
+  gemini_models: ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"]
   gemini_voice: "auto"
   gemini_fallback_voice: "Charon"
   news_style: "calm, authoritative investigative Hindi documentary narrator like Nitish Rajput, clear diction, measured dramatic pauses"
