@@ -187,7 +187,7 @@ class VideoRenderer:
         )
 
     def _motion(self, idx: int, frames: int, camera_motion: Optional[str] = None) -> tuple:
-        zmax = float(self.recipe.get("zoom", 1.14))
+        zmax = float(self.recipe.get("zoom", 1.22))
         inc = (zmax - 1.0) / max(frames, 1)
         if camera_motion == "push_in":
             mode = 0
@@ -321,23 +321,23 @@ class VideoRenderer:
             if preset_filter:
                 if preset_filter.startswith("overlay="):
                     fc = (
-                        f"[0:v]scale={int(self.width * 1.5)}:-2,zoompan=z='{z}':x='{x}':y='{y}':d={frames}:"
+                        f"[0:v]scale={int(self.width * 1.8)}:-2,zoompan=z='{z}':x='{x}':y='{y}':d={frames}:"
                         f"s={self.width}x{self.height}:fps={self.fps},setsar=1{grade}{vig}{self._fx(cut_fx)}[bg]"
                     )
                 elif preset_filter.startswith("zoompan="):
                     # Combine zoompan with smooth upscale headroom so output isn't blocky
                     fc = (
-                        f"[0:v]scale={int(self.width * 1.5)}:-2,{preset_filter},"
+                        f"[0:v]scale={int(self.width * 1.8)}:-2,{preset_filter},"
                         f"setsar=1{grade}{vig}{self._fx(cut_fx)}[bg]"
                     )
                 else:
                     fc = (
-                        f"[0:v]scale={int(self.width * 1.5)}:-2,zoompan=z='{z}':x='{x}':y='{y}':d={frames}:"
+                        f"[0:v]scale={int(self.width * 1.8)}:-2,zoompan=z='{z}':x='{x}':y='{y}':d={frames}:"
                         f"s={self.width}x{self.height}:fps={self.fps},{preset_filter},setsar=1{grade}{vig}{self._fx(cut_fx)}[bg]"
                     )
             else:
                 fc = (
-                    f"[0:v]scale={int(self.width * 1.5)}:-2,zoompan=z='{z}':x='{x}':y='{y}':d={frames}:"
+                    f"[0:v]scale={int(self.width * 1.8)}:-2,zoompan=z='{z}':x='{x}':y='{y}':d={frames}:"
                     f"s={self.width}x{self.height}:fps={self.fps},setsar=1{grade}{vig}{self._fx(cut_fx)}[bg]"
                 )
         last = "[bg]"
@@ -428,22 +428,22 @@ class VideoRenderer:
         }
         return mapping.get((fx_name or "").lower(), "dissolve")
 
-    def _concat_with_xfade(
+    def _xfade_chunk(
         self,
         paths: List[str],
         durs: List[float],
         clips: List[SceneClip],
         xfade_durs: List[float],
-        video_only: Path,
+        out_path: Path,
+        base_idx: int = 0,
     ) -> bool:
-        """Assemble beat clips using frame-accurate FFmpeg xfade transitions (0.000s sync drift)."""
-        if len(paths) <= 1 or not any(x > 0.0 for x in xfade_durs):
-            return False
+        if len(paths) == 1:
+            shutil.copyfile(paths[0], out_path)
+            return True
         inputs: List[str] = []
         for p in paths:
             inputs += ["-i", p]
         fc_parts: List[str] = []
-        # Normalize timebase across clips so xfade never complains about mismatched tbs
         for i in range(len(paths)):
             fc_parts.append(f"[{i}:v]settb=AVTB,fps={self.fps},format=yuv420p[v{i}]")
         cur_label = "[v0]"
@@ -451,7 +451,9 @@ class VideoRenderer:
         for i in range(len(paths) - 1):
             cum_offset += durs[i]
             tau = xfade_durs[i]
-            tr = self._xfade_transition(clips[i + 1].transition_effect or clips[i + 1].fx, i)
+            tr = self._xfade_transition(
+                clips[i + 1].transition_effect or clips[i + 1].fx, base_idx + i
+            )
             out_label = "[vout]" if i == len(paths) - 2 else f"[vx{i}]"
             if tau > 0.01:
                 fc_parts.append(
@@ -462,32 +464,79 @@ class VideoRenderer:
                     f"{cur_label}[v{i + 1}]xfade=transition=fade:duration=0.040:offset={max(0.0, cum_offset - 0.04):.3f}{out_label}"
                 )
             cur_label = out_label
+        _run(
+            [
+                self._ffmpeg,
+                "-y",
+                *inputs,
+                "-filter_complex",
+                ";".join(fc_parts),
+                "-map",
+                "[vout]",
+                "-r",
+                str(self.fps),
+                "-c:v",
+                "libx264",
+                "-preset",
+                "veryfast",
+                "-crf",
+                "20",
+                "-pix_fmt",
+                "yuv420p",
+                "-an",
+                str(out_path),
+            ],
+            timeout=600,
+        )
+        return out_path.exists() and out_path.stat().st_size > 10_000
+
+    def _concat_with_xfade(
+        self,
+        paths: List[str],
+        durs: List[float],
+        clips: List[SceneClip],
+        xfade_durs: List[float],
+        video_only: Path,
+    ) -> bool:
+        """Assemble beat clips using batched frame-accurate FFmpeg xfade transitions (0.000s drift)."""
+        if len(paths) <= 1 or not any(x > 0.0 for x in xfade_durs):
+            return False
         try:
-            _run(
-                [
-                    self._ffmpeg,
-                    "-y",
-                    *inputs,
-                    "-filter_complex",
-                    ";".join(fc_parts),
-                    "-map",
-                    "[vout]",
-                    "-r",
-                    str(self.fps),
-                    "-c:v",
-                    "libx264",
-                    "-preset",
-                    "veryfast",
-                    "-crf",
-                    "20",
-                    "-pix_fmt",
-                    "yuv420p",
-                    "-an",
-                    str(video_only),
-                ],
-                timeout=600,
+            chunk_size = 10
+            if len(paths) <= chunk_size:
+                return self._xfade_chunk(paths, durs, clips, xfade_durs, video_only, base_idx=0)
+            work_dir = video_only.parent
+            chunk_paths: List[Path] = []
+            chunk_durs: List[float] = []
+            chunk_clips: List[SceneClip] = []
+            chunk_xfades: List[float] = []
+            for start in range(0, len(paths), chunk_size):
+                end = min(len(paths), start + chunk_size)
+                c_out = work_dir / f"xf_chunk_{start:03d}.mp4"
+                sub_xf = xfade_durs[start : end - 1]
+                ok = self._xfade_chunk(
+                    paths[start:end],
+                    durs[start:end],
+                    clips[start:end],
+                    sub_xf,
+                    c_out,
+                    base_idx=start,
+                )
+                if not ok:
+                    return False
+                chunk_paths.append(c_out)
+                chunk_durs.append(sum(durs[start:end]))
+                chunk_clips.append(clips[start])
+                if end < len(paths):
+                    chunk_xfades.append(xfade_durs[end - 1])
+            return self._xfade_chunk(
+                [str(cp) for cp in chunk_paths],
+                chunk_durs,
+                chunk_clips,
+                chunk_xfades,
+                video_only,
+                base_idx=0,
             )
-            return video_only.exists() and video_only.stat().st_size > 10_000
         except Exception as exc:
             logger.warning("xfade assembly failed (%s), falling back to lossless concat", exc)
             return False
@@ -520,7 +569,7 @@ class VideoRenderer:
         # Compute per-boundary xfade overlap (zero drift: clip i gets +tau tail, offset = sum(durs[:i+1]))
         xfade_durs: List[float] = []
         for i in range(len(clips) - 1):
-            if use_xfade and len(clips) <= 40 and durs[i] >= 0.55 and durs[i + 1] >= 0.55:
+            if use_xfade and len(clips) <= 80 and durs[i] >= 0.45 and durs[i + 1] >= 0.45:
                 xfade_durs.append(0.20 if clips[i + 1].story_start else 0.12)
             else:
                 xfade_durs.append(0.0)
@@ -695,7 +744,7 @@ class VideoRenderer:
                 scheduled_sfx.append((fx_lib["hit"], 0.0, 0.24))
 
             # Cap to 24 SFX cues to keep FFmpeg filtergraph lean and fast
-            scheduled_sfx = scheduled_sfx[:24]
+            scheduled_sfx = scheduled_sfx[:42]
             if scheduled_sfx:
                 sfx_tags = []
                 for si, (sf_path, st_sec, vol) in enumerate(scheduled_sfx):

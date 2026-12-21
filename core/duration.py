@@ -15,10 +15,10 @@ from __future__ import annotations
 from typing import Any, Dict, List, Optional, Tuple
 
 # Centralized Shorts Duration Policy Constants
-SHORTS_HARD_LIMIT = 59.9  # Strict technical ceiling (seconds)
-SHORTS_SAFE_MAX = 59.5  # Safe target rendering ceiling (seconds)
+SHORTS_HARD_LIMIT = 179.0  # YouTube Shorts 3-minute hard ceiling (seconds)
+SHORTS_SAFE_MAX = 175.0  # Safe rendering target leaving margin for container/muxing
 SHORTS_MIN_DURATION = 15.0  # Strict minimum duration (seconds)
-NEWS_TARGET_DURATION = 56.0  # Target duration for news bulletins (seconds)
+NEWS_TARGET_DURATION = 150.0  # Target duration for 15-story multi-visual Shorts (seconds)
 
 # Base speaking speed measured on Hindi neural voices at tts.rate = +0%
 _BASE_WORDS_PER_SEC = {"news": 2.3, "knowledge": 2.4, "repurposed_news": 2.3}
@@ -34,7 +34,7 @@ WORDS_PER_SEC = {k: round(v * VOICE_SPEED, 3) for k, v in _BASE_WORDS_PER_SEC.it
 # Minimum stories for a rapid-fire news bulletin (5-8 stories for 56s Short)
 # One visual beat = one picture. Longer lines cannot be matched by a single image.
 PART_MAX_WORDS = 10
-MIN_NEWS_STORIES = 5
+MIN_NEWS_STORIES = 15
 
 
 def words_of(script: Dict[str, Any]) -> int:
@@ -57,8 +57,8 @@ def news_targets(cfg_video: Any, items: List[Dict[str, Any]]) -> Dict[str, int]:
     nat_avail = sum(1 for i in items if i.get("region") != "international")
     intl_avail = sum(1 for i in items if i.get("region") == "international")
 
-    cfg_nat = getattr(cfg_video, "news_national_count", 6)
-    cfg_intl = getattr(cfg_video, "news_international_count", 2)
+    cfg_nat = getattr(cfg_video, "news_national_count", 11)
+    cfg_intl = getattr(cfg_video, "news_international_count", 4)
 
     nat = min(cfg_nat, max(nat_avail, 1)) if nat_avail else 1
     intl = min(cfg_intl, max(intl_avail, 0))
@@ -76,8 +76,8 @@ def news_targets(cfg_video: Any, items: List[Dict[str, Any]]) -> Dict[str, int]:
         "international": intl,
         "total": nat + intl,
         "seconds": seconds,
-        "min_national": max(1, nat - 2),
-        "min_international": min(intl, 2),
+        "min_national": max(1, nat - 1),
+        "min_international": max(1, intl - 1) if intl > 1 else intl,
     }
 
 

@@ -135,6 +135,17 @@ def compose_documentary_overlay(
     img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
 
+    # 0. CINEMATIC TOP & BOTTOM DARK GRADIENT SCRIM (keeps photo crystal-clear in middle, makes text razor-sharp)
+    for y_top in range(0, 290, 4):
+        alpha = int(175 * (1.0 - y_top / 290.0) ** 1.4)
+        if alpha > 0:
+            d.rectangle([0, y_top, W, min(290, y_top + 4)], fill=(6, 10, 20, alpha))
+    for y_bot in range(1372, 1568, 4):
+        frac = (y_bot - 1372) / float(1568 - 1372)
+        alpha = int(165 * (frac ** 1.25))
+        if alpha > 0:
+            d.rectangle([0, y_bot, W, min(1568, y_bot + 4)], fill=(6, 10, 20, alpha))
+
     cat_clean = (category or "विश्लेषण").strip()
     accent = DOC_CATEGORY_ACCENTS.get(cat_clean, DOC_CATEGORY_ACCENTS["default"])
 

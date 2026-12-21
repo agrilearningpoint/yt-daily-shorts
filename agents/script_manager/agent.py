@@ -340,8 +340,8 @@ class ScriptManagerAgent(BaseAgent):
         if t:
             return t
         v = self.config.video
-        nat = getattr(v, "news_national_count", 6)
-        intl = getattr(v, "news_international_count", 2)
+        nat = getattr(v, "news_national_count", 11)
+        intl = getattr(v, "news_international_count", 4)
         min_nat = max(1, nat - 2) if nat > 2 else nat
         min_intl = max(1, intl - 1) if intl > 1 else intl
         return {
@@ -372,9 +372,9 @@ class ScriptManagerAgent(BaseAgent):
             # 2. For non-today news stories, trim at sentence boundaries only if > 22 words
             if script.video_type == "news" and s.section != "today":
                 total_words_all = sum(len(pt["say"].split()) for pt in new_parts)
-                if total_words_all > 22:
+                if total_words_all > 26:
                     all_w = " ".join(pt["say"] for pt in new_parts).split()
-                    safe_text = _clean_complete_hindi_trim(all_w, 20)
+                    safe_text = _clean_complete_hindi_trim(all_w, 24)
                     new_parts = resplit_parts(new_parts, safe_text)
                 if new_parts:
                     last_say = new_parts[-1]["say"].strip()
@@ -383,7 +383,7 @@ class ScriptManagerAgent(BaseAgent):
             # 3. For multi-part scenes, diversify part 1 search/visual if identical to part 0
             if len(new_parts) == 1:
                 w = new_parts[0]["say"].split()
-                if len(w) >= 8:
+                if len(w) >= 6:
                     mid = len(w) // 2
                     base = new_parts[0]
                     alt_search = (base.get("search") or "").strip()
