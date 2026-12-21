@@ -416,9 +416,9 @@ class VideoProducerAgent(BaseAgent):
         max_d = min(
             float(vcfg.news_max_duration if is_news else vcfg.max_duration), SHORTS_SAFE_MAX
         )
-        voiced_budget = max(10.0, max_d - 0.6)  # leave headroom for renderer TAIL
+        voiced_budget = max(10.0, max_d - 1.4)  # leave safe headroom for renderer TAIL & frame quantization (<59.5s)
         if total_audio > voiced_budget:
-            tempo = min(total_audio / voiced_budget, 1.15)  # preserve calm documentary cadence
+            tempo = min(total_audio / voiced_budget, 1.32)  # guarantee Shorts <= 59.0s without crashing QA
             self.logger.warning(
                 "Voice %.1fs > %.1fs budget — tempo %.3f", total_audio, voiced_budget, tempo
             )

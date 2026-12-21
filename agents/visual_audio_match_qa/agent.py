@@ -256,6 +256,7 @@ class VisualAudioMatchQAAgent(BaseAgent):
                 "errors": errors,
                 "warnings": warnings,
             },
+            errors=errors,
             metadata={"video_id": video_id, "approved": overall_approved, "score": overall_score},
         )
         self.save_result(video_id, agent_result)
