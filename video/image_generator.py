@@ -31,6 +31,7 @@ logger = logging.getLogger("video.ai_image")
 # NOTE hf-inference now serves exactly ONE t2i model (SD3-medium); everything
 # else 410s as "deprecated" on that provider — the Space route covers the rest.
 DEFAULT_IMAGE_MODELS: List[str] = [
+    "black-forest-labs/FLUX.1-schnell",
     "black-forest-labs/FLUX.1-Krea-dev",
     "Qwen/Qwen-Image",
     "ByteDance/Hyper-SD",

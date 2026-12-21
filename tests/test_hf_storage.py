@@ -115,7 +115,7 @@ def test_store_from_config_reads_media_settings():
 def test_image_generator_defaults_are_hf_recommended():
     from video.image_generator import DEFAULT_IMAGE_MODELS
 
-    assert DEFAULT_IMAGE_MODELS[0] == "black-forest-labs/FLUX.1-Krea-dev"
+    assert DEFAULT_IMAGE_MODELS[0] == "black-forest-labs/FLUX.1-schnell"
     assert "Qwen/Qwen-Image" in DEFAULT_IMAGE_MODELS
 
 

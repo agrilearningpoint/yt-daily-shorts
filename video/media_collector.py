@@ -829,32 +829,39 @@ class MediaCollector:
             else "cinematic, historically accurate, documentary illustration"
         )
         prompt = f"{visual}. {style}. Vertical composition, subject centred. No text, no letters, no watermark, no logos."
-        try:
-            r = requests.post(
-                f"https://api.cloudflare.com/client/v4/accounts/{self.cf_account}/ai/run/"
-                "@cf/black-forest-labs/flux-1-schnell",
-                timeout=90,
-                headers={"Authorization": f"Bearer {self.cf_token}"},
-                json={"prompt": prompt[:2000], "steps": 8},
-            )
-            b64 = (r.json().get("result") or {}).get("image", "") if r.ok else ""
-            if not b64:
-                logger.warning(
-                    "Cloudflare AI image failed: HTTP %s %s", r.status_code, r.text[:160]
+        cf_models = (
+            "@cf/black-forest-labs/flux-1-schnell",
+            "@cf/black-forest-labs/flux-2-klein-4b",
+        )
+        for cf_model in cf_models:
+            try:
+                r = requests.post(
+                    f"https://api.cloudflare.com/client/v4/accounts/{self.cf_account}/ai/run/{cf_model}",
+                    timeout=90,
+                    headers={"Authorization": f"Bearer {self.cf_token}"},
+                    json={"prompt": prompt[:2000], "steps": 8},
                 )
-                return None
-            img = Image.open(io.BytesIO(base64.b64decode(b64))).convert("RGB")
-            img.save(dest, "JPEG", quality=92)
-            return MediaAsset(
-                str(dest),
-                "ai",
-                "AI-generated illustration (Cloudflare Workers AI, FLUX)",
-                "",
-                labels=visual,
-            )
-        except Exception as exc:
-            logger.warning("Cloudflare AI error: %s", exc)
-            return None
+                b64 = (r.json().get("result") or {}).get("image", "") if r.ok else ""
+                if not b64:
+                    logger.warning(
+                        "Cloudflare AI image (%s) failed: HTTP %s %s",
+                        cf_model,
+                        r.status_code,
+                        r.text[:160],
+                    )
+                    continue
+                img = Image.open(io.BytesIO(base64.b64decode(b64))).convert("RGB")
+                img.save(dest, "JPEG", quality=92)
+                return MediaAsset(
+                    str(dest),
+                    "ai",
+                    f"AI-generated illustration (Cloudflare Workers AI, {cf_model.split('/')[-1]})",
+                    "",
+                    labels=visual,
+                )
+            except Exception as exc:
+                logger.warning("Cloudflare AI (%s) error: %s", cf_model, exc)
+        return None
 
     def _huggingface(self, visual: str, dest: Path, mode: str = "news") -> Optional[MediaAsset]:
         """Free AI picture from Hugging Face Inference Providers (FLUX.1-schnell)."""
@@ -1081,8 +1088,8 @@ class MediaCollector:
                 )
             )
         ai = [
-            ("ai", lambda: self._agnes(visual or search, dest, mode)),
             ("ai-cf", lambda: self._cloudflare(visual or search, dest, mode)),
+            ("ai", lambda: self._agnes(visual or search, dest, mode)),
             ("ai-hf", lambda: self._huggingface(visual or search, dest, mode)),
         ]
         tail = []
@@ -1117,13 +1124,18 @@ class MediaCollector:
                 )
                 return asset
         # nothing passed the match test: generate the picture FROM THIS LINE, which always matches
-        try:
-            asset = self._agnes(visual or search or desc, dest, mode)
-            if asset:
-                logger.info("Beat visual via ai-fallback for '%s'", (visual or search)[:60])
-                return asset
-        except Exception as exc:
-            logger.debug("ai fallback failed: %s", exc)
+        for fb_name, fb_fn in (
+            ("ai-cf-fallback", lambda: self._cloudflare(visual or search or desc, dest, mode)),
+            ("ai-agnes-fallback", lambda: self._agnes(visual or search or desc, dest, mode)),
+            ("ai-hf-fallback", lambda: self._huggingface(visual or search or desc, dest, mode)),
+        ):
+            try:
+                asset = fb_fn()
+                if asset:
+                    logger.info("Beat visual via %s for '%s'", fb_name, (visual or search)[:60])
+                    return asset
+            except Exception as exc:
+                logger.debug("%s failed: %s", fb_name, exc)
         return None
 
     def find_visuals(

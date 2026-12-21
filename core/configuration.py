@@ -42,9 +42,9 @@ class LLMConfig:
             "gemini",
             "mistral",
             "groq",
-            "agnes",
-            "nvidia",
             "openrouter",
+            "nvidia",
+            "agnes",
         ]
     )
     models: Dict[str, List[str]] = field(default_factory=dict)
@@ -107,12 +107,11 @@ class TTSConfig:
     knowledge_voice: str = "hi-IN-MadhurNeural"
     rate: str = "+20%"  # channel owner voice speed 1.2x — keep in sync with core.duration.VOICE_SPEED
     pitch: str = "+1Hz"
-    provider_order: List[str] = field(default_factory=lambda: ["gemini", "edge"])
+    provider_order: List[str] = field(default_factory=lambda: ["edge", "gemini"])
     gemini_models: List[str] = field(
         default_factory=lambda: [
             "gemini-3.8-flash-tts",
             "gemini-3.8-flash-lite-tts",
-            "gemini-2.5-flash-preview-tts",
         ]
     )
     gemini_voice: str = "auto"
@@ -194,8 +193,10 @@ class MediaConfig:
     use_news_photos: bool = (
         True  # real photo of the same event from the latest news articles (Bing News)
     )
-    cf_api_token: str = ""  # Cloudflare Workers AI (free FLUX images) - backup AI artist
+    cf_api_token: str = ""  # Cloudflare Workers AI (free FLUX images) - primary AI artist
     cf_account_id: str = ""
+    cf_model: str = "@cf/black-forest-labs/flux-1-schnell"
+    cf_fallback_model: str = "@cf/black-forest-labs/flux-2-klein-4b"
     vision_check: bool = True  # Gemini looks at stock/commons photos and rejects unrelated ones
     use_openverse: bool = True
     use_wikimedia: bool = True
