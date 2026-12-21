@@ -78,14 +78,14 @@ tts:
   gemini_models: ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts", "gemini-2.5-flash-preview-tts"]
   gemini_voice: "auto"
   gemini_fallback_voice: "Charon"
-  news_style: "clear, confident Hindi TV news anchor, natural conversational pace, short breath pause after each story"
-  knowledge_style: "warm, curious Hindi storyteller, natural conversational pace, expressive and unhurried"
+  news_style: "calm, authoritative investigative Hindi documentary narrator like Nitish Rajput, clear diction, measured dramatic pauses"
+  knowledge_style: "engaging, calm Hindi documentary explainer like Nitish Rajput, crisp storytelling with thoughtful pauses"
   provider: "edge-tts"
   voice: "hi-IN-SwaraNeural"
   fallback_voice: "hi-IN-MadhurNeural"
   news_voice: "hi-IN-SwaraNeural"
   knowledge_voice: "hi-IN-MadhurNeural"
-  rate: "+20%"   # channel owner voice speed 1.2x (2026-11)
+  rate: "+6%"    # Nitish Rajput-style calm, authoritative documentary pacing
   pitch: "+1Hz"
 
 profiles:

@@ -1,12 +1,18 @@
-"""Word-synced Hindi captions (ASS karaoke-style highlight) + plain SRT export."""
+"""Word-synced Hindi captions: HarfBuzz/PIL documentary phrase PNGs + ASS + plain SRT export."""
 
 from __future__ import annotations
 
 import logging
+import re
 from pathlib import Path
 from typing import Any, Dict, List, Sequence
 
 logger = logging.getLogger("video.subtitles")
+
+FONT_DIR = Path(__file__).resolve().parent.parent / "assets" / "fonts"
+_KEY_WORD_RE = re.compile(
+    r"^(₹?\d[\d,.\-]*%?|(?:19|20)\d{2}|करोड़|लाख|हज़ार|हजार|अरब|प्रतिशत)$"
+)
 
 
 def _format_timestamp(seconds: float) -> str:
@@ -30,6 +36,13 @@ def _ass_color(hex_color: str, alpha: str = "00") -> str:
     v = hex_color.lstrip("#")
     r, g, b = v[0:2], v[2:4], v[4:6]
     return f"&H{alpha}{b}{g}{r}".upper()
+
+
+def _hex_to_rgb(hex_color: str) -> tuple[int, int, int]:
+    v = hex_color.lstrip("#")
+    if len(v) != 6:
+        return (255, 214, 10)
+    return (int(v[0:2], 16), int(v[2:4], 16), int(v[4:6], 16))
 
 
 def _escape(text: str) -> str:
@@ -63,6 +76,116 @@ def group_words(
 
 class SubtitleGenerator:
     """Creates subtitle files. Words are dicts: {word, start, end} in seconds (absolute)."""
+
+    def generate_pil_caption_cues(
+        self,
+        words: Sequence[Dict[str, Any]],
+        out_dir: str,
+        highlight_color: str = "#FFD60A",
+        width: int = 1080,
+        height: int = 1920,
+        font_size: int = 72,
+        y_center: int = 1340,
+    ) -> List[Dict[str, Any]]:
+        """Render Devanagari-shaped documentary phrase captions via Pillow + HarfBuzz (raqm).
+
+        Avoids libass Devanagari matra shaping defects on Linux FFmpeg builds while producing
+        clean, calm Nitish Rajput-style phrase callouts (highlighting numbers/key words in gold).
+        """
+        from PIL import Image, ImageDraw, ImageFont, features
+        from video.scene_composer import shape_devanagari
+
+        out_root = Path(out_dir)
+        out_root.mkdir(parents=True, exist_ok=True)
+
+        font_path = FONT_DIR / "Mukta-ExtraBold.ttf"
+        fkwargs: Dict[str, Any] = {}
+        if features.check("raqm"):
+            fkwargs["layout_engine"] = ImageFont.Layout.RAQM
+        try:
+            fnt = ImageFont.truetype(str(font_path), font_size, **fkwargs)
+        except OSError:
+            fnt = ImageFont.load_default()
+
+        hl_rgb = _hex_to_rgb(highlight_color)
+        groups = group_words(list(words), max_words=4, max_chars=26)
+        cues: List[Dict[str, Any]] = []
+
+        for gi, grp in enumerate(groups):
+            start = float(grp[0]["start"])
+            g_end = float(grp[-1]["end"])
+            clip_end = grp[-1].get("clip_end")
+            if gi + 1 < len(groups):
+                same_clip = (
+                    grp[-1].get("clip_idx") is None
+                    or groups[gi + 1][0].get("clip_idx") is None
+                    or grp[-1].get("clip_idx") == groups[gi + 1][0].get("clip_idx")
+                )
+                if same_clip:
+                    g_end = max(g_end, min(float(groups[gi + 1][0]["start"]), g_end + 0.35))
+            if clip_end is not None:
+                g_end = min(g_end, float(clip_end))
+            if g_end - start < 0.08:
+                continue
+
+            tokens = [str(w["word"]).strip() for w in grp if str(w["word"]).strip()]
+            if not tokens:
+                continue
+
+            # Measure full phrase to render compact strip PNG (fast FFmpeg overlay)
+            tmp = Image.new("RGBA", (10, 10), (0, 0, 0, 0))
+            td = ImageDraw.Draw(tmp)
+            shaped_tokens = [shape_devanagari(t) for t in tokens]
+            space_w = td.textlength(" ", font=fnt)
+            widths = [td.textlength(st, font=fnt) for st in shaped_tokens]
+            total_w = sum(widths) + space_w * max(len(widths) - 1, 0)
+
+            pad_x, pad_y = 34, 20
+            box_w = min(width - 80, int(total_w + pad_x * 2))
+            box_h = int(font_size + pad_y * 2 + 12)
+
+            canvas = Image.new("RGBA", (box_w, box_h), (0, 0, 0, 0))
+            d = ImageDraw.Draw(canvas)
+
+            # Soft matte translucent pill behind phrase for effortless readability
+            d.rounded_rectangle(
+                [0, 0, box_w - 1, box_h - 1],
+                radius=20,
+                fill=(10, 14, 24, 195),
+                outline=(255, 255, 255, 35),
+                width=2,
+            )
+
+            x = max(pad_x, (box_w - total_w) / 2.0)
+            y = pad_y - 4
+            for raw_tok, sh_tok, tw in zip(tokens, shaped_tokens, widths):
+                clean = raw_tok.strip(".,।!?:;()\"'")
+                is_hl = bool(_KEY_WORD_RE.match(clean)) or any(ch.isdigit() for ch in clean)
+                fill_c = hl_rgb + (255,) if is_hl else (255, 255, 255, 255)
+                d.text(
+                    (x, y),
+                    sh_tok,
+                    font=fnt,
+                    fill=fill_c,
+                    stroke_width=3,
+                    stroke_fill=(0, 0, 0, 220),
+                )
+                x += tw + space_w
+
+            png_path = out_root / f"cap_{gi:04d}.png"
+            canvas.save(png_path, "PNG")
+            cues.append(
+                {
+                    "png": str(png_path),
+                    "start": round(start, 3),
+                    "end": round(g_end, 3),
+                    "x": int((width - box_w) / 2),
+                    "y": int(y_center - box_h / 2),
+                }
+            )
+
+        logger.info("Generated %d HarfBuzz/PIL documentary caption PNG cues in %s", len(cues), out_root)
+        return cues
 
     def generate_ass(
         self,

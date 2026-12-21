@@ -144,9 +144,16 @@ class VideoProducerAgent(BaseAgent):
         theme: dict[str, Any] = kwargs.get("creative_brief", {}) or {}
         research: dict[str, Any] = kwargs.get("research_data", {}) or {}
         vfx_data: dict[str, Any] = kwargs.get("vfx_data", {}) or {}
+        motion_data: dict[str, Any] = kwargs.get("motion_data", {}) or {}
         hook_data: dict[str, Any] = kwargs.get("hook_data", {}) or {}
         opening_brief = kwargs.get("opening_brief")
         pre_sourced_assets = kwargs.get("visual_assets") or {}
+        upstream_master_timeline = kwargs.get("master_timeline")
+        audio_mix_plan = kwargs.get("audio_mix_plan") or (
+            getattr(upstream_master_timeline, "audio_mix_plan", None)
+            if upstream_master_timeline
+            else None
+        )
         video_id = kwargs.get("video_id", "daily_short")
         video_type = script.get("video_type", "news")
         is_news = video_type == "news"
@@ -182,6 +189,14 @@ class VideoProducerAgent(BaseAgent):
         for item in vfx_plan_items:
             if isinstance(item, dict) and item.get("scene_id"):
                 vfx_map[item["scene_id"]] = item
+
+        # Map MotionGraphicsAgent overlays & documentary stat cards by scene_id
+        motion_plan_items = motion_data.get("motion_plan", [])
+        motion_map: dict[str, dict[str, Any]] = {}
+        for item in motion_plan_items:
+            if isinstance(item, dict) and item.get("scene_id"):
+                motion_map[item["scene_id"]] = item
+        stat_card_map: dict[str, str] = dict(motion_data.get("stat_cards", {}) or {})
 
         scenes: list[dict[str, Any]] = script.get("scenes", [])
         spoken = (
@@ -403,7 +418,7 @@ class VideoProducerAgent(BaseAgent):
         )
         voiced_budget = max(10.0, max_d - 0.6)  # leave headroom for renderer TAIL
         if total_audio > voiced_budget:
-            tempo = min(total_audio / voiced_budget, 1.35)  # WSOLA atempo preserves pitch
+            tempo = min(total_audio / voiced_budget, 1.15)  # preserve calm documentary cadence
             self.logger.warning(
                 "Voice %.1fs > %.1fs budget — tempo %.3f", total_audio, voiced_budget, tempo
             )
@@ -430,6 +445,26 @@ class VideoProducerAgent(BaseAgent):
             # which is exactly the kind of wrong picture this channel cannot afford.
             if str(sp.get("source", "")).strip().lower() == "card":
                 continue
+
+            # 0. Honor NewsVisualSourcingAgent pre-sourced assets FIRST for primary beat part (k == 0)
+            b_ref = beats[sp["_beat"]]
+            sc_key_pre = b_ref.get("_scene_id", "")
+            if (
+                sp["_part"] == 0
+                and isinstance(pre_sourced_assets, dict)
+                and sc_key_pre in pre_sourced_assets
+            ):
+                pre = pre_sourced_assets[sc_key_pre]
+                pre_p = getattr(pre, "local_path", getattr(pre, "path", ""))
+                if pre and pre_p and Path(pre_p).exists():
+                    assets[key] = MediaAsset(
+                        path=str(pre_p),
+                        source=getattr(pre, "source_provider", "news_visual_sourcing"),
+                        credit=getattr(pre, "attribution_text", ""),
+                        labels=getattr(pre, "visual_description", ""),
+                        match=getattr(pre, "event_match_score", 0.9),
+                    )
+                    continue
 
             # 1. High-precision Semantic Match via Wikipedia / Wikimedia
             if entity:
@@ -636,7 +671,12 @@ class VideoProducerAgent(BaseAgent):
         # ---- 3. motion-graphics layers --------------------------------------
         # Editor Director: today's look (different every day, learns from yesterday's review)
         editor = EditorDirector(self.config.llm.gemini_api_key)
-        recipe = editor.plan("news" if is_news else "knowledge")
+        recipe = editor.unify_creative_plan(
+            creative_brief=theme,
+            vfx_plan=vfx_plan_items,
+            motion_plan=motion_plan_items,
+            video_type="news" if is_news else "knowledge",
+        )
         theme = EditorDirector.theme(recipe, theme)
         composer = SceneComposer(theme, channel_name=self.config.general.channel_name)
         master_timeline = kwargs.get("master_timeline")
@@ -707,15 +747,20 @@ class VideoProducerAgent(BaseAgent):
                         card_text="" if asset else hook[:50],
                     )
                     if is_news:
-                        frame = self.motion_engine.compose_broadcast_overlay(
-                            out_path=str(out_dir / f"ov_{i:03d}_{k}.png"),
-                            headline=hook[:75],
-                            category="बड़ी खबर",
-                            story_index=0,
-                            total_stories=n_items,
-                            date_str=date_label,
-                            is_hook=True,
-                        )
+                        mg_hook = motion_map.get("scene_000_hook", {})
+                        mg_hook_p = mg_hook.get("overlay_path", "")
+                        if mg_hook_p and Path(mg_hook_p).exists():
+                            frame = mg_hook_p
+                        else:
+                            frame = self.motion_engine.compose_broadcast_overlay(
+                                out_path=str(out_dir / f"ov_{i:03d}_{k}.png"),
+                                headline=hook[:75],
+                                category="बड़ी खबर",
+                                story_index=0,
+                                total_stories=n_items,
+                                date_str=date_label,
+                                is_hook=True,
+                            )
                     else:
                         big = script.get("title", "")[:60] or (
                             scenes[0].get("on_screen_text", "") if scenes else ""
@@ -795,15 +840,35 @@ class VideoProducerAgent(BaseAgent):
                         headline_txt = b["chip"] or p.get("say", "")
                         cat_txt = b.get("category", "") or "राष्ट्रीय"
                         story_idx = b.get("n", ci + 1)
-                        frame = self.motion_engine.compose_broadcast_overlay(
-                            out_path=str(out_dir / f"ov_{i:03d}_{k}.png"),
-                            headline=headline_txt,
-                            category=cat_txt,
-                            story_index=story_idx,
-                            total_stories=n_items,
-                            date_str=date_label,
-                            is_hook=False,
-                        )
+                        mg_key = f"scene_{story_idx:03d}"
+                        mg_item = motion_map.get(mg_key, {})
+                        mg_ov_p = mg_item.get("overlay_path", "")
+                        if k == 0 and mg_ov_p and Path(mg_ov_p).exists():
+                            frame = mg_ov_p
+                        else:
+                            frame = self.motion_engine.compose_broadcast_overlay(
+                                out_path=str(out_dir / f"ov_{i:03d}_{k}.png"),
+                                headline=headline_txt,
+                                category=cat_txt,
+                                story_index=story_idx,
+                                total_stories=n_items,
+                                date_str=date_label,
+                                is_hook=False,
+                                source_label=p.get("publisher_name", ""),
+                            )
+                        # Attach Nitish Rajput-style floating documentary Stat Callout chip if present
+                        st_card = stat_card_map.get(mg_key)
+                        if k == 0 and st_card and Path(st_card).exists():
+                            chip = st_card
+                        elif k > 0:
+                            sub_stat = _stat(p.get("say", ""))
+                            if sub_stat:
+                                chip = self.motion_engine.compose_stat_card(
+                                    out_path=str(out_dir / f"stat_{i:03d}_{k}.png"),
+                                    stat_value=sub_stat,
+                                    label="मुख्य आंकड़ा",
+                                    category=cat_txt,
+                                )
                     else:
                         if vcfg.show_headline_chips and b["chip"] and asset and k == 0:
                             chip = compose_chip(
@@ -876,7 +941,7 @@ class VideoProducerAgent(BaseAgent):
                         frame,
                         pdur,
                         chip=chip,
-                        chip_y=1390,
+                        chip_y=225 if is_news else 1390,
                         story_start=(k == 0),
                         fx=fx,
                         ticker=bool(ticker_y) and b["kind"] == "item",
@@ -938,6 +1003,27 @@ class VideoProducerAgent(BaseAgent):
                 seg.sfx_cue = sc_clip.sfx_cue or seg.sfx_cue
                 cur_t += qd
             timeline.total_duration = round(cur_t, 4)
+            if upstream_master_timeline:
+                timeline.color_grade_filter = getattr(
+                    upstream_master_timeline, "color_grade_filter", ""
+                )
+                timeline.music_track_path = getattr(
+                    upstream_master_timeline, "music_track_path", None
+                )
+                timeline.music_volume = getattr(
+                    upstream_master_timeline, "music_volume", vcfg.music_volume
+                )
+                timeline.audio_mix_plan = audio_mix_plan or getattr(
+                    upstream_master_timeline, "audio_mix_plan", None
+                )
+                timeline.opening_brief = opening_brief or getattr(
+                    upstream_master_timeline, "opening_brief", None
+                )
+                timeline.visual_assets = getattr(
+                    upstream_master_timeline, "visual_assets", []
+                )
+            elif audio_mix_plan:
+                timeline.audio_mix_plan = audio_mix_plan
             master_timeline = timeline
 
         # ---- story -> picture ownership (IDs, not indexes) --------------------------------
@@ -966,14 +1052,16 @@ class VideoProducerAgent(BaseAgent):
             self.logger.warning("Visual ownership problems: %s", ownership_problems)
 
         beat_words = getattr(voice, "beat_words", None) or []
+        caption_cues: list[dict[str, Any]] = []
         if getattr(vcfg, "burn_captions", True):
             try:
-                captions, srt_path = self._captions(
+                captions, srt_path, caption_cues = self._captions(
                     clips, clip_meta, tempo, out_dir, beat_words=beat_words, seg_owner=seg_owner
                 )
             except Exception as exc:
                 self.logger.warning("captions skipped: %s", exc)
         self._captions_ass = captions
+        self._caption_cues = caption_cues
 
         rendered_via_word_cuts = False
         if getattr(vcfg, "word_level_cuts", False):
@@ -1054,6 +1142,10 @@ class VideoProducerAgent(BaseAgent):
                 tempo=tempo,
                 sfx=vcfg.sound_effects,
                 captions=captions,
+                caption_cues=caption_cues,
+                audio_mix_plan=audio_mix_plan,
+                video_type=video_type,
+                use_xfade=True,
             )
 
         try:
@@ -1257,6 +1349,8 @@ class VideoProducerAgent(BaseAgent):
             tempo=tempo,
             sfx=vcfg.sound_effects,
             captions=getattr(self, "_captions_ass", None),
+            caption_cues=getattr(self, "_caption_cues", None),
+            use_xfade=True,
         )
         if not Path(second).exists():
             return final_path, review
@@ -1326,7 +1420,7 @@ class VideoProducerAgent(BaseAgent):
                             cur += d
             t += qd
         if not words:
-            return None, None
+            return None, None, []
         gen = SubtitleGenerator()
         ass = gen.generate_ass(
             words,
@@ -1336,7 +1430,20 @@ class VideoProducerAgent(BaseAgent):
             margin_v=560,
         )
         srt = gen.generate_srt_from_words(words, str(Path(out_dir) / "captions.srt"))
-        return ass, srt
+        pil_cues: list[dict[str, Any]] = []
+        try:
+            pil_cues = gen.generate_pil_caption_cues(
+                words,
+                str(Path(out_dir) / "caption_pngs"),
+                highlight_color="#FFD60A",
+                width=self.renderer.width,
+                height=self.renderer.height,
+                font_size=70,
+                y_center=1340,
+            )
+        except Exception as exc:
+            self.logger.warning("PIL caption cue generation failed, falling back to ASS: %s", exc)
+        return ass, srt, pil_cues
 
 
 _NUM = re.compile(

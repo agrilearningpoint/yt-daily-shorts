@@ -40,10 +40,10 @@ STYLE_SPACE: Dict[str, List[Any]] = {
         ["punch", "whip"],
     ],  # story changes only; parts are clean cuts
     "motion": ["kenburns_in", "kenburns_mix", "parallax_pan", "slow_push"],
-    "grade": ["news_crisp", "warm_film", "cool_studio", "punchy", "neutral"],
+    "grade": ["cinematic_documentary", "cinematic_warm", "news_crisp", "cool_studio"],
     "zoom": [1.10, 1.14, 1.18],
     "vignette": [True, False],
-    "ticker": [True],
+    "ticker": [False],  # clean Nitish Rajput documentary framing without TV news ticker clutter
     "flash_color": ["white"],
 }
 
@@ -57,6 +57,7 @@ GRADES = {
     "vivid_news": "eq=contrast=1.15:saturation=1.25,unsharp=5:5:0.9",
     "cinematic_warm": "colorbalance=rs=0.06:gs=0.02:bs=-0.04,eq=contrast=1.08:saturation=1.10",
     "punchy_hdr": "eq=contrast=1.18:saturation=1.22:brightness=0.01,unsharp=7:7:1.0",
+    "cinematic_documentary": "colorbalance=rs=0.03:gs=0.01:bs=-0.03,eq=contrast=1.10:saturation=1.08:brightness=-0.01,unsharp=5:5:0.7",
 }
 
 
