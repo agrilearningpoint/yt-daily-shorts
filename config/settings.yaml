@@ -68,17 +68,17 @@ video:
   width: 1080
   height: 1920
   fps: 30
-  target_duration: 56
+  target_duration: 150
   min_duration: 15
-  max_duration: 59.5
-  news_max_duration: 59.5
-  news_target_duration: 56
-  news_national_count: 4
-  news_international_count: 2
+  max_duration: 175.0
+  news_max_duration: 175.0
+  news_target_duration: 150
+  news_national_count: 11
+  news_international_count: 4
   output_format: "mp4"
   background_music: true
-  music_volume: 0.14
-  news_headline_count: 6
+  music_volume: 0.16
+  news_headline_count: 15
   depth_motion: true
   show_headline_chips: true
   sound_effects: true
@@ -111,7 +111,7 @@ tts:
   fallback_voice: "hi-IN-MadhurNeural"
   news_voice: "hi-IN-SwaraNeural"
   knowledge_voice: "hi-IN-MadhurNeural"
-  rate: "+10%"   # Balanced Nitish Rajput-style calm, clear documentary pacing (fits <=58s Shorts)
+  rate: "+14%"   # Balanced Nitish Rajput-style calm, clear documentary pacing (fits <=58s Shorts)
   pitch: "+1Hz"
 
 profiles:
@@ -120,18 +120,18 @@ profiles:
     width: 1080
     height: 1920
     fps: 30
-    target_duration: 56
+    target_duration: 150
     min_duration: 15
-    max_duration: 59.5
+    max_duration: 175.0
     voice: "hi-IN-SwaraNeural"
   news_short:
     aspect_ratio: "9:16"
     width: 1080
     height: 1920
     fps: 30
-    target_duration: 56
+    target_duration: 150
     min_duration: 15
-    max_duration: 59.5
+    max_duration: 175.0
     voice: "hi-IN-SwaraNeural"
   repurposed_news_short:
     aspect_ratio: "9:16"

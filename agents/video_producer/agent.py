@@ -220,71 +220,136 @@ class VideoProducerAgent(BaseAgent):
         by_url = {i.get("source_url"): i for i in items}
         beats: list[dict[str, Any]] = []
         fig: dict[str, Any] = {"avg_match": -1, "picture_parts": 0, "no_picture_parts": 0}
-        # Opening Hook: pair directly with the matching top news story (NOT 'today' date scene!)
+        # Opening Hook: distinct 3-shot rapid montage teaser (NEVER duplicates Story #1!)
         if hook:
             news_candidates = [s for s in scenes if s.get("section") != "today"] or scenes
-            hook_words = set(re.findall(r"[\u0900-\u097F]{2,}|[A-Za-z0-9]{2,}", hook.lower()))
             first_scene = news_candidates[0] if news_candidates else {}
-            best_hits = 0
-            for cand_sc in news_candidates:
-                sc_str = f"{cand_sc.get('on_screen_text', '')} {cand_sc.get('narration', '')}".lower()
-                hits = sum(1 for w in hook_words if w in sc_str)
-                if hits > best_hits:
-                    best_hits = hits
-                    first_scene = cand_sc
-            first_part = (first_scene.get("parts") or [{}])[0] if first_scene else {}
-            hook_entity = (
-                extract_entity_from_hindi(hook)
-                or hook_lead_entity
-                or first_part.get("entity", "")
-                or first_scene.get("image_query", "")
-                or extract_entity_from_hindi(first_scene.get("narration", ""))
-                or ""
-            )
-            hook_search = (
-                hook_lead_search
-                or first_part.get("search", "")
-                or hook_entity
-                or first_scene.get("visual_keywords", "")
-                or (topic_kw if not is_news else "Parliament of India building New Delhi")
-            )
-            hook_pub = hook_lead_img
-            hook_art_url = hook_lead_url or (
-                (first_scene.get("sources") or [""])[0] if first_scene else ""
-            )
-            if is_news and not hook_pub and hook_art_url:
-                hook_pub = by_url.get(hook_art_url, {}).get("image_url", "")
-            hook_preferred = hook_lead_path or (lead_image if not is_news else hook_pub)
-            hook_nq = (
-                by_url.get(hook_art_url, {}).get("title")
-                or first_scene.get("headline")
-                or first_scene.get("on_screen_text", "")
-            )
+            # Prevent boring verbatim duplication of Story #1 in the opening hook
+            if is_news and len(news_candidates) >= 3:
+                hw = set(re.findall(r"[\u0900-\u097F]{2,}|[A-Za-z0-9]{2,}", hook.lower()))
+                s1w = set(
+                    re.findall(
+                        r"[\u0900-\u097F]{2,}|[A-Za-z0-9]{2,}",
+                        (first_scene.get("narration") or "").lower(),
+                    )
+                )
+                overlap = (len(hw & s1w) / max(len(hw), 1)) if hw else 0.0
+                if overlap >= 0.50:
+                    chips_top = [
+                        (c.get("on_screen_text") or "").strip()
+                        for c in news_candidates[:3]
+                        if (c.get("on_screen_text") or "").strip()
+                    ]
+                    if len(chips_top) >= 3:
+                        hook = (
+                            f"आज की {len(news_candidates)} बड़ी ख़बरें — "
+                            f"{chips_top[0]}, {chips_top[1]} और {chips_top[2]} — जानिए पूरी रिपोर्ट!"
+                        )
+
+            # Build 3 rapid-cut montage parts from Stories #2, #3, #4 (so Story #1 opens on a fresh photo!)
+            if is_news and len(news_candidates) >= 4:
+                montage_scenes = [news_candidates[1], news_candidates[2], news_candidates[3]]
+                hook_words_list = hook.split()
+                n_w = len(hook_words_list)
+                chunks = [
+                    " ".join(hook_words_list[: max(1, n_w // 3)]),
+                    " ".join(hook_words_list[max(1, n_w // 3) : max(2, (2 * n_w) // 3)]),
+                    " ".join(hook_words_list[max(2, (2 * n_w) // 3) :]),
+                ]
+                hook_parts = []
+                for m_idx, m_sc in enumerate(montage_scenes):
+                    m_say = chunks[m_idx].strip()
+                    if not m_say:
+                        continue
+                    m_pt = (m_sc.get("parts") or [{}])[0]
+                    m_url = (m_sc.get("sources") or [""])[0]
+                    m_pub = by_url.get(m_url, {}).get("image_url", "")
+                    m_nq = (
+                        by_url.get(m_url, {}).get("title")
+                        or m_sc.get("headline")
+                        or m_sc.get("on_screen_text", "")
+                    )
+                    m_ent = (
+                        m_pt.get("entity", "")
+                        or m_sc.get("image_query", "")
+                        or extract_entity_from_hindi(m_sc.get("narration", ""))
+                    )
+                    m_search = (
+                        m_pt.get("search", "")
+                        or m_ent
+                        or m_sc.get("visual_keywords", "")
+                        or "India breaking news scene"
+                    )
+                    hook_parts.append(
+                        {
+                            "say": m_say,
+                            "visual": m_pt.get("visual") or m_nq or m_say,
+                            "entity": m_ent,
+                            "search": m_search,
+                            "source": "",
+                            "preferred": m_pub,
+                            "article": m_url,
+                            "article_page": m_url,
+                            "publisher": m_pub,
+                            "news_query": m_nq,
+                        }
+                    )
+                hook_headline_strap = f"आज की {len(news_candidates)} बड़ी ख़बरें"
+            else:
+                first_part = (first_scene.get("parts") or [{}])[0] if first_scene else {}
+                hook_entity = (
+                    extract_entity_from_hindi(hook)
+                    or hook_lead_entity
+                    or first_part.get("entity", "")
+                    or first_scene.get("image_query", "")
+                    or extract_entity_from_hindi(first_scene.get("narration", ""))
+                    or ""
+                )
+                hook_search = (
+                    hook_lead_search
+                    or first_part.get("search", "")
+                    or hook_entity
+                    or first_scene.get("visual_keywords", "")
+                    or (topic_kw if not is_news else "India Parliament New Delhi")
+                )
+                hook_pub = hook_lead_img
+                hook_art_url = hook_lead_url or (
+                    (first_scene.get("sources") or [""])[0] if first_scene else ""
+                )
+                if is_news and not hook_pub and hook_art_url:
+                    hook_pub = by_url.get(hook_art_url, {}).get("image_url", "")
+                hook_preferred = hook_lead_path or (lead_image if not is_news else hook_pub)
+                hook_nq = (
+                    by_url.get(hook_art_url, {}).get("title")
+                    or first_scene.get("headline")
+                    or first_scene.get("on_screen_text", "")
+                )
+                hook_parts = [
+                    {
+                        "say": hook,
+                        "visual": first_part.get("visual") or hook,
+                        "entity": hook_entity,
+                        "search": hook_search,
+                        "source": "",
+                        "preferred": hook_preferred,
+                        "article": hook_art_url,
+                        "article_page": hook_art_url,
+                        "publisher": hook_pub,
+                        "news_query": hook_nq,
+                    }
+                ]
+                hook_headline_strap = (
+                    hook_chip
+                    or (f"आज की {len(news_candidates)} बड़ी ख़बरें" if is_news else "विशेष जानकारी")
+                )
             beats.append(
                 {
                     "kind": "hook",
                     "text": hook,
-                    "chip": (
-                        first_scene.get("on_screen_text", "")
-                        or hook_chip
-                        or ("आज की बड़ी खबर" if is_news else "विशेष जानकारी")
-                    ),
+                    "chip": hook_headline_strap,
                     "category": "बड़ी खबर",
                     "_scene_id": "scene_000_hook",
-                    "parts": [
-                        {
-                            "say": hook,
-                            "visual": first_part.get("visual") or hook,
-                            "entity": hook_entity,
-                            "search": hook_search,
-                            "source": "",
-                            "preferred": hook_preferred,
-                            "article": hook_art_url,
-                            "article_page": hook_art_url,
-                            "publisher": hook_pub,
-                            "news_query": hook_nq,
-                        }
-                    ],
+                    "parts": hook_parts,
                 }
             )
         # The scene id MUST match the one news_visual_sourcing used as its dict key
@@ -510,39 +575,100 @@ class VideoProducerAgent(BaseAgent):
             sp for sp in unresolved_specs if str(sp.get("source", "")).strip().lower() != "card"
         ]
         if visual_specs:
-            found = self.media.find_visuals(visual_specs, mode="news" if is_news else "knowledge")
+            found = self.media.find_visuals(visual_specs, mode="news" if is_news else "knowledge", workers=8)
             for sp, a in zip(visual_specs, found):
                 if a and getattr(a, "path", None) and Path(a.path).exists():
                     assets[(sp["_beat"], sp["_part"])] = a
 
-        # 3b. Guaranteed real photo fallback: search Wikimedia Commons with topic/entity keywords
+        # 3b. Rotating multi-query fallback (Cloudflare AI first for scene accuracy, then diverse Commons queries)
         CATEGORY_SEARCH_MAP = {
-            "national": "Parliament of India building New Delhi",
-            "international": "United Nations headquarters New York",
-            "politics": "New Parliament House New Delhi",
-            "finance": "Bombay Stock Exchange building Mumbai",
-            "railways": "Vande Bharat Express train India",
-            "space": "ISRO rocket launch Sriharikota",
-            "defence": "Indian Army soldiers parade",
-            "weather": "India gate New Delhi winter morning",
-            "temple": "Kashi Vishwanath Temple Varanasi",
-            "general": "New Delhi India Gate landmark",
+            "national": [
+                "New Parliament House New Delhi",
+                "Rashtrapati Bhavan New Delhi",
+                "Supreme Court of India New Delhi",
+                "Kartavya Path India Gate New Delhi",
+                "Reserve Bank of India Mumbai",
+                "Red Fort New Delhi monument",
+            ],
+            "international": [
+                "United Nations headquarters New York",
+                "White House Washington DC",
+                "European Parliament Brussels",
+                "World Economic Forum Davos",
+                "London Westminster Palace",
+                "Tokyo skyline Japan",
+            ],
+            "politics": [
+                "New Parliament House New Delhi",
+                "Sansad Bhavan New Delhi",
+                "Election Commission India",
+                "Supreme Court of India building",
+            ],
+            "finance": [
+                "Bombay Stock Exchange building Mumbai",
+                "Reserve Bank of India headquarters",
+                "Mumbai financial district BKC",
+                "Indian rupee currency banknotes",
+            ],
+            "railways": [
+                "Vande Bharat Express train India",
+                "New Delhi railway station",
+                "Indian Railways electric locomotive",
+                "Mumbai Metro train India",
+            ],
+            "space": [
+                "ISRO rocket launch Sriharikota",
+                "Satish Dhawan Space Centre",
+                "GSLV Mark III launch India",
+                "Earth from space orbit",
+            ],
+            "defence": [
+                "Indian Army soldiers parade",
+                "Indian Air Force Rafale jet",
+                "INS Vikrant Indian Navy",
+                "DRDO missile test India",
+            ],
+            "weather": [
+                "India Gate New Delhi winter morning",
+                "Himalayas mountain snow India",
+                "Monsoon clouds Mumbai skyline",
+                "Ganga river ghat Varanasi morning",
+            ],
+            "temple": [
+                "Kashi Vishwanath Temple Varanasi",
+                "Ram Mandir Ayodhya",
+                "Tirumala Venkateswara Temple",
+                "Golden Temple Amritsar",
+            ],
+            "general": [
+                "New Delhi India Gate landmark",
+                "Mumbai Marine Drive skyline",
+                "Bengaluru Vidhana Soudha",
+                "Hyderabad Charminar India",
+            ],
         }
         for sp in unresolved_specs:
             key = (sp["_beat"], sp["_part"])
             if str(sp.get("source", "")).strip().lower() == "card":
-                # a card beat stays a card: a generic "Parliament of India" photo under a date
-                # line is exactly the mismatch this channel is trying to kill
                 continue
             if not assets.get(key):
                 dest = Path(sp["dest"])
+                # Try Cloudflare FLUX AI illustration first for exact story match
+                vis_prompt = (sp.get("visual") or sp.get("search") or sp.get("say") or "").strip()
+                if vis_prompt and getattr(self.media, "cf_token", ""):
+                    cf_asset = self.media._cloudflare(vis_prompt, dest, mode="news" if is_news else "knowledge")
+                    if cf_asset and Path(cf_asset.path).exists():
+                        assets[key] = cf_asset
+                        continue
                 sec = sp.get("section") or "national"
                 theme = detect_topic_theme(sp.get("say", "")) or sec
-                search_term = (
+                pool_q = (
                     CATEGORY_SEARCH_MAP.get(theme)
                     or CATEGORY_SEARCH_MAP.get(sec)
-                    or "Parliament of India building"
+                    or CATEGORY_SEARCH_MAP["general"]
                 )
+                rot_idx = (sp["_beat"] * 3 + sp["_part"]) % len(pool_q)
+                search_term = pool_q[rot_idx]
                 real_photo = self.semantic_matcher.search_wikimedia_commons(search_term, dest)
                 if real_photo and Path(real_photo).exists():
                     assets[key] = MediaAsset(
@@ -610,11 +736,25 @@ class VideoProducerAgent(BaseAgent):
                             or b["parts"][k].get("search", "")
                             or TOPIC_THEMES.get(theme_k, {}).get("en", "")
                         )
-                        if alt_q and self.semantic_matcher:
+                        if alt_q:
                             alt_dest = out_dir / f"src_uniq_{i:03d}_{k}.jpg"
-                            fresh_path = self.semantic_matcher.search_wikimedia_commons(
-                                f"{alt_q} news photo" if k > 0 else alt_q, alt_dest
-                            )
+                            fresh_path = None
+                            if getattr(self.media, "cf_token", ""):
+                                cf_alt = self.media._cloudflare(
+                                    b["parts"][k].get("visual") or alt_q,
+                                    alt_dest,
+                                    mode="news" if is_news else "knowledge",
+                                )
+                                if cf_alt and Path(cf_alt.path).exists():
+                                    assets[(i, k)] = cf_alt
+                                    h = _img_sha1(cf_alt.path)
+                                    seen_hashes[h] = (i, k)
+                                    prev_hash = h
+                                    continue
+                            if self.semantic_matcher:
+                                fresh_path = self.semantic_matcher.search_wikimedia_commons(
+                                    f"{alt_q} editorial photo" if k > 0 else alt_q, alt_dest
+                                )
                             fresh_h = _img_sha1(fresh_path) if fresh_path else ""
                             if fresh_path and fresh_h and fresh_h not in seen_hashes:
                                 a_obj = MediaAsset(
@@ -754,7 +894,7 @@ class VideoProducerAgent(BaseAgent):
                         else:
                             frame = self.motion_engine.compose_broadcast_overlay(
                                 out_path=str(out_dir / f"ov_{i:03d}_{k}.png"),
-                                headline=hook[:75],
+                                headline=(b.get("chip") or hook)[:75],
                                 category="बड़ी खबर",
                                 story_index=0,
                                 total_stories=n_items,

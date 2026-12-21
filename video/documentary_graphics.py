@@ -135,6 +135,17 @@ def compose_documentary_overlay(
     img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
 
+    # 0. CINEMATIC TOP & BOTTOM DARK GRADIENT SCRIM (keeps photo crystal-clear in middle, makes text razor-sharp)
+    for y_top in range(0, 290, 4):
+        alpha = int(175 * (1.0 - y_top / 290.0) ** 1.4)
+        if alpha > 0:
+            d.rectangle([0, y_top, W, min(290, y_top + 4)], fill=(6, 10, 20, alpha))
+    for y_bot in range(1372, 1568, 4):
+        frac = (y_bot - 1372) / float(1568 - 1372)
+        alpha = int(165 * (frac ** 1.25))
+        if alpha > 0:
+            d.rectangle([0, y_bot, W, min(1568, y_bot + 4)], fill=(6, 10, 20, alpha))
+
     cat_clean = (category or "विश्लेषण").strip()
     accent = DOC_CATEGORY_ACCENTS.get(cat_clean, DOC_CATEGORY_ACCENTS["default"])
 
@@ -210,26 +221,66 @@ def compose_documentary_overlay(
         # Cleanly positioned below captions (~y=1300) and above YouTube Shorts UI chrome (~y=1760)
         box_y = 1564 - box_h
 
-        # Subtle drop shadow
+        layout_mode = 0 if is_hook else (story_index % 4)
+        # Subtle drop shadow shared across all layouts
         d.rounded_rectangle(
             [48, box_y + 4, W - 40, box_y + box_h + 4],
-            radius=22,
-            fill=(0, 0, 0, 130),
+            radius=22 if layout_mode != 3 else 14,
+            fill=(0, 0, 0, 135),
         )
-        # Matte dark glass card
-        d.rounded_rectangle(
-            [44, box_y, W - 44, box_y + box_h],
-            radius=22,
-            fill=(10, 14, 24, 234),
-            outline=(255, 255, 255, 42),
-            width=2,
-        )
-        # Left documentary accent bar
-        d.rounded_rectangle(
-            [44, box_y + 12, 56, box_y + box_h - 12],
-            radius=6,
-            fill=accent + (255,),
-        )
+        if layout_mode == 0:
+            # Layout 0: Classic Documentary Matte Card + Left Accent Bar
+            d.rounded_rectangle(
+                [44, box_y, W - 44, box_y + box_h],
+                radius=22,
+                fill=(10, 14, 24, 236),
+                outline=(255, 255, 255, 42),
+                width=2,
+            )
+            d.rounded_rectangle(
+                [44, box_y + 12, 56, box_y + box_h - 12],
+                radius=6,
+                fill=accent + (255,),
+            )
+        elif layout_mode == 1:
+            # Layout 1: Top-Rule Broadcast Strap (crisp full-width thin accent rule)
+            d.rounded_rectangle(
+                [44, box_y, W - 44, box_y + box_h],
+                radius=18,
+                fill=(13, 19, 33, 240),
+                outline=(accent[0], accent[1], accent[2], 95),
+                width=2,
+            )
+            d.rounded_rectangle(
+                [44, box_y, W - 44, box_y + 7],
+                radius=4,
+                fill=accent + (255,),
+            )
+        elif layout_mode == 2:
+            # Layout 2: Deep Slate Split Card with Double Corner Accent
+            d.rounded_rectangle(
+                [44, box_y, W - 44, box_y + box_h],
+                radius=20,
+                fill=(15, 23, 42, 238),
+                outline=(255, 255, 255, 50),
+                width=2,
+            )
+            d.rounded_rectangle(
+                [W - 56, box_y + 14, W - 44, box_y + box_h - 14],
+                radius=6,
+                fill=accent + (255,),
+            )
+        else:
+            # Layout 3: Clean Floating Minimal Plate (borderless modern editorial)
+            d.rounded_rectangle(
+                [44, box_y, W - 44, box_y + box_h],
+                radius=14,
+                fill=(8, 12, 20, 224),
+            )
+            d.rectangle(
+                [76, box_y + box_h - 6, 220, box_y + box_h - 2],
+                fill=accent + (245,),
+            )
 
         ty = box_y + 18
         for line in lines:

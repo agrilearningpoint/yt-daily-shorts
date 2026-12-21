@@ -34,11 +34,10 @@ STYLE_SPACE: Dict[str, List[Any]] = {
         ],  # BHARAT KI SOCH brand: red breaking + yellow highlight (fixed identity)
     ],
     "cut_fx": [
-        ["punch"],
-        ["whip"],
-        ["flash"],
-        ["punch", "whip"],
-    ],  # story changes only; parts are clean cuts
+        ["cut", "wipe"],
+        ["fade", "cut"],
+        ["punch", "wipe"],
+    ],  # clean editorial transitions without harsh flashes or glitches
     "motion": ["kenburns_in", "kenburns_mix", "parallax_pan", "slow_push"],
     "grade": ["cinematic_documentary", "cinematic_warm", "news_crisp", "cool_studio"],
     "zoom": [1.10, 1.14, 1.18],
@@ -79,10 +78,9 @@ class EditorDirector:
     def __init__(self, gemini_key: str = "", models: Optional[List[str]] = None):
         self.key = gemini_key
         self.models = models or [
-            "gemini-2.5-flash",
-            "gemini-2.5-flash-lite",
-            "gemini-3.5-flash",
+            "gemini-3.8-flash",
             "gemini-3.5-flash-lite",
+            "gemini-3.1-flash-lite",
         ]
         self.mem = _load()
 

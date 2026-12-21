@@ -24,10 +24,10 @@ from video.qa_inspector import VideoQAInspector
 
 
 def test_duration_constants():
-    assert SHORTS_HARD_LIMIT == 59.9
-    assert SHORTS_SAFE_MAX == 59.5
+    assert SHORTS_HARD_LIMIT == 179.0
+    assert SHORTS_SAFE_MAX == 175.0
     assert SHORTS_MIN_DURATION == 15.0
-    assert NEWS_TARGET_DURATION == 56.0
+    assert NEWS_TARGET_DURATION == 150.0
 
 
 @pytest.mark.parametrize(
@@ -41,11 +41,13 @@ def test_duration_constants():
         (58.0, True),
         (59.5, True),
         (59.9, True),
-        (60.0, False),
-        (65.0, False),
-        (130.0, False),
-        (150.0, False),
-        (179.0, False),
+        (60.0, True),
+        (65.0, True),
+        (130.0, True),
+        (150.0, True),
+        (179.0, True),
+        (180.0, False),
+        (185.0, False),
     ],
 )
 def test_is_duration_valid(duration, expected):

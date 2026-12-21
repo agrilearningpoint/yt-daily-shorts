@@ -84,29 +84,30 @@ class AudioSoundDesignAgent(BaseAgent):
                 )
             )
 
-        # 2. Scene transitions and story reveals
-        last_transition_time = 0.0
+        # 2. Clean documentary transitions: ZERO whistling/whoosh SFX on routine scene cuts.
+        #    Only place a single ultra-subtle warm low-end sub pulse at major section shifts (~halfway).
+        mid_sub_placed = False
+        half_dur = total_duration * 0.52
         for idx, seg in enumerate(timeline_segments):
             seg_start = getattr(seg, "audio_start", 0.0)
-            # Add a transition whoosh at story starts if separated by at least 4.0s
-            if seg_start > 2.0 and (seg_start - last_transition_time) >= 4.0:
-                whoosh_sound = self._find_sound_by_id("cue_transition_whoosh")
-                if whoosh_sound and Path(whoosh_sound).exists():
+            if not mid_sub_placed and total_duration >= 25.0 and seg_start >= half_dur:
+                sub_sound = self._find_sound_by_id("cue_bulletin_impact") or self._find_sound_by_id("cue_deep_sub_hit")
+                if sub_sound and Path(sub_sound).exists():
                     cues.append(
                         SoundCueContract(
-                            cue_id=f"cue_trans_{idx}",
+                            cue_id=f"cue_section_sub_{idx}",
                             scene_id=getattr(seg, "scene_id", f"scene_{idx:03d}"),
-                            sound_type="whoosh",
-                            sound_path=str(Path(whoosh_sound).resolve()),
+                            sound_type="impact",
+                            sound_path=str(Path(sub_sound).resolve()),
                             start_time=round(seg_start, 2),
-                            end_time=round(seg_start + 0.6, 2),
-                            gain_db=-7.0,
-                            ducking_priority=1,
-                            trigger_type="transition",
+                            end_time=round(seg_start + 0.65, 2),
+                            gain_db=-12.0,
+                            ducking_priority=2,
+                            trigger_type="section_shift",
                             source_license="CC0 / Original",
                         )
                     )
-                    last_transition_time = seg_start
+                    mid_sub_placed = True
 
         # 3. Outro closing sting (last 2.5s)
         closing_sound = self._find_sound_by_id("cue_bulletin_closing")
@@ -133,8 +134,8 @@ class AudioSoundDesignAgent(BaseAgent):
             total_duration=round(total_duration, 2),
             narration_audio_path=voice_path,
             background_bed_path=str(Path(bed_path).resolve()) if bed_path else "",
-            bed_volume=0.10,
-            ducked_volume=0.03,
+            bed_volume=0.16,
+            ducked_volume=0.08,
             sound_cues=cues,
             target_loudness_lufs=-14.0,
             true_peak_limit_db=-1.0,

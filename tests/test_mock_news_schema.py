@@ -57,7 +57,7 @@ def test_mock_script_passes_news_validation(agent):
     script = parse_script(data, "news", [], [])
     # same order as ScriptManagerAgent.execute(): trim, validate, and ignore "too ..."
     # length notes (execute() demotes those to the Quality Manager's duration rule).
-    agent.targets = None
+    agent.targets = {"national": 6, "international": 2, "min_national": 4, "min_international": 2}
     budget = int(bounds(agent.config.video, "news", None)[1] * WORDS_PER_SEC["news"])
     agent.fit_news(script, budget)
     problems = agent.validate(script, 110, 135)

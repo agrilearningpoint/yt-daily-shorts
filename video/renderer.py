@@ -92,13 +92,10 @@ def ensure_sfx() -> dict:
     ffmpeg = shutil.which("ffmpeg") or "ffmpeg"
     bundled_sfx = ROOT / "assets" / "sfx"
     specs = {
-        "whoosh": (
-            "anoisesrc=d=0.42:c=pink:a=0.9,highpass=f=500,lowpass=f=7000,"
-            "afade=t=in:d=0.16:curve=exp,afade=t=out:st=0.16:d=0.26:curve=log,volume=0.55"
-        ),
-        "pop": "sine=f=880:d=0.09,afade=t=out:st=0:d=0.09:curve=exp,volume=0.35",
-        "hit": ("sine=f=70:d=0.35,afade=t=out:st=0:d=0.35:curve=exp,volume=0.9"),
-        "click": "sine=f=1350:d=0.035,afade=t=out:st=0:d=0.035:curve=exp,volume=0.28",
+        "whoosh": "anullsrc=r=44100:cl=stereo:d=0.10",
+        "pop": "anullsrc=r=44100:cl=stereo:d=0.10",
+        "hit": "sine=f=68:d=0.42,afade=t=in:d=0.01,afade=t=out:st=0.05:d=0.37:curve=exp,volume=0.45",
+        "click": "anullsrc=r=44100:cl=stereo:d=0.08",
     }
     bundled_map = {
         "whoosh": bundled_sfx / "transition_whoosh.wav",
@@ -187,7 +184,7 @@ class VideoRenderer:
         )
 
     def _motion(self, idx: int, frames: int, camera_motion: Optional[str] = None) -> tuple:
-        zmax = float(self.recipe.get("zoom", 1.14))
+        zmax = float(self.recipe.get("zoom", 1.22))
         inc = (zmax - 1.0) / max(frames, 1)
         if camera_motion == "push_in":
             mode = 0
@@ -224,23 +221,17 @@ class VideoRenderer:
         col = self.recipe.get("flash_color", "white")
         col = col.replace("#", "0x")
         return {
-            "flash": (
-                f",fade=t=in:st=0:d=0.11:color={col},"
-                f"eq=brightness='0.18*max(0,1-t/0.18)':saturation=1.18:enable='lt(t,0.18)'"
-            ),
+            "flash": ",eq=brightness='0.06*max(0,1-t/0.16)':contrast=1.04:enable='lt(t,0.16)'",
             "dip": ",fade=t=in:st=0:d=0.18:color=black",
-            "glitch": ",rgbashift=rh=-26:bh=26:gv=8:enable='lt(t,0.18)',fade=t=in:st=0:d=0.06:color=white",
-            "whip": ",gblur=sigma=42:steps=2:enable='lt(t,0.14)',eq=brightness=0.12:enable='lt(t,0.12)'",
-            "wipe": ",gblur=sigma=24:steps=1:enable='lt(t,0.11)',eq=contrast=1.15:saturation=1.24:enable='lt(t,0.14)'",
-            "light": ",eq=brightness='0.28*exp(-pow(t-0.12,2)/0.008)':saturation=1.32:enable='lt(t,0.28)'",
-            "light_leak": ",eq=brightness='0.28*exp(-pow(t-0.12,2)/0.008)':saturation=1.32:enable='lt(t,0.28)'",
-            "punch": (
-                f",fade=t=in:st=0:d=0.08:color={col},"
-                f"eq=brightness='0.22*max(0,1-t/0.16)':saturation=1.26:enable='lt(t,0.16)'"
-            ),
-            "fade": ",fade=t=in:st=0:d=0.14:color=black",
+            "glitch": ",eq=contrast=1.06:saturation=1.08:enable='lt(t,0.14)'",
+            "whip": ",gblur=sigma=12:steps=1:enable='lt(t,0.10)'",
+            "wipe": ",eq=contrast=1.05:saturation=1.06:enable='lt(t,0.12)'",
+            "light": ",eq=brightness='0.08*exp(-pow(t-0.12,2)/0.012)':enable='lt(t,0.22)'",
+            "light_leak": ",eq=brightness='0.08*exp(-pow(t-0.12,2)/0.012)':enable='lt(t,0.22)'",
+            "punch": ",eq=brightness='0.06*max(0,1-t/0.12)':contrast=1.06:enable='lt(t,0.12)'",
+            "fade": ",fade=t=in:st=0:d=0.16:color=black",
             "cut": "",
-        }.get(fx, f",fade=t=in:st=0:d=0.10:color={col}")
+        }.get(fx, "")
 
     def _beat_clip(
         self, clip: SceneClip, length: float, idx: int, out: str, t0: float = 0.0
@@ -321,23 +312,23 @@ class VideoRenderer:
             if preset_filter:
                 if preset_filter.startswith("overlay="):
                     fc = (
-                        f"[0:v]scale={int(self.width * 1.5)}:-2,zoompan=z='{z}':x='{x}':y='{y}':d={frames}:"
+                        f"[0:v]scale={int(self.width * 1.8)}:-2,zoompan=z='{z}':x='{x}':y='{y}':d={frames}:"
                         f"s={self.width}x{self.height}:fps={self.fps},setsar=1{grade}{vig}{self._fx(cut_fx)}[bg]"
                     )
                 elif preset_filter.startswith("zoompan="):
                     # Combine zoompan with smooth upscale headroom so output isn't blocky
                     fc = (
-                        f"[0:v]scale={int(self.width * 1.5)}:-2,{preset_filter},"
+                        f"[0:v]scale={int(self.width * 1.8)}:-2,{preset_filter},"
                         f"setsar=1{grade}{vig}{self._fx(cut_fx)}[bg]"
                     )
                 else:
                     fc = (
-                        f"[0:v]scale={int(self.width * 1.5)}:-2,zoompan=z='{z}':x='{x}':y='{y}':d={frames}:"
+                        f"[0:v]scale={int(self.width * 1.8)}:-2,zoompan=z='{z}':x='{x}':y='{y}':d={frames}:"
                         f"s={self.width}x{self.height}:fps={self.fps},{preset_filter},setsar=1{grade}{vig}{self._fx(cut_fx)}[bg]"
                     )
             else:
                 fc = (
-                    f"[0:v]scale={int(self.width * 1.5)}:-2,zoompan=z='{z}':x='{x}':y='{y}':d={frames}:"
+                    f"[0:v]scale={int(self.width * 1.8)}:-2,zoompan=z='{z}':x='{x}':y='{y}':d={frames}:"
                     f"s={self.width}x{self.height}:fps={self.fps},setsar=1{grade}{vig}{self._fx(cut_fx)}[bg]"
                 )
         last = "[bg]"
@@ -428,22 +419,22 @@ class VideoRenderer:
         }
         return mapping.get((fx_name or "").lower(), "dissolve")
 
-    def _concat_with_xfade(
+    def _xfade_chunk(
         self,
         paths: List[str],
         durs: List[float],
         clips: List[SceneClip],
         xfade_durs: List[float],
-        video_only: Path,
+        out_path: Path,
+        base_idx: int = 0,
     ) -> bool:
-        """Assemble beat clips using frame-accurate FFmpeg xfade transitions (0.000s sync drift)."""
-        if len(paths) <= 1 or not any(x > 0.0 for x in xfade_durs):
-            return False
+        if len(paths) == 1:
+            shutil.copyfile(paths[0], out_path)
+            return True
         inputs: List[str] = []
         for p in paths:
             inputs += ["-i", p]
         fc_parts: List[str] = []
-        # Normalize timebase across clips so xfade never complains about mismatched tbs
         for i in range(len(paths)):
             fc_parts.append(f"[{i}:v]settb=AVTB,fps={self.fps},format=yuv420p[v{i}]")
         cur_label = "[v0]"
@@ -451,7 +442,9 @@ class VideoRenderer:
         for i in range(len(paths) - 1):
             cum_offset += durs[i]
             tau = xfade_durs[i]
-            tr = self._xfade_transition(clips[i + 1].transition_effect or clips[i + 1].fx, i)
+            tr = self._xfade_transition(
+                clips[i + 1].transition_effect or clips[i + 1].fx, base_idx + i
+            )
             out_label = "[vout]" if i == len(paths) - 2 else f"[vx{i}]"
             if tau > 0.01:
                 fc_parts.append(
@@ -462,32 +455,79 @@ class VideoRenderer:
                     f"{cur_label}[v{i + 1}]xfade=transition=fade:duration=0.040:offset={max(0.0, cum_offset - 0.04):.3f}{out_label}"
                 )
             cur_label = out_label
+        _run(
+            [
+                self._ffmpeg,
+                "-y",
+                *inputs,
+                "-filter_complex",
+                ";".join(fc_parts),
+                "-map",
+                "[vout]",
+                "-r",
+                str(self.fps),
+                "-c:v",
+                "libx264",
+                "-preset",
+                "veryfast",
+                "-crf",
+                "20",
+                "-pix_fmt",
+                "yuv420p",
+                "-an",
+                str(out_path),
+            ],
+            timeout=600,
+        )
+        return out_path.exists() and out_path.stat().st_size > 10_000
+
+    def _concat_with_xfade(
+        self,
+        paths: List[str],
+        durs: List[float],
+        clips: List[SceneClip],
+        xfade_durs: List[float],
+        video_only: Path,
+    ) -> bool:
+        """Assemble beat clips using batched frame-accurate FFmpeg xfade transitions (0.000s drift)."""
+        if len(paths) <= 1 or not any(x > 0.0 for x in xfade_durs):
+            return False
         try:
-            _run(
-                [
-                    self._ffmpeg,
-                    "-y",
-                    *inputs,
-                    "-filter_complex",
-                    ";".join(fc_parts),
-                    "-map",
-                    "[vout]",
-                    "-r",
-                    str(self.fps),
-                    "-c:v",
-                    "libx264",
-                    "-preset",
-                    "veryfast",
-                    "-crf",
-                    "20",
-                    "-pix_fmt",
-                    "yuv420p",
-                    "-an",
-                    str(video_only),
-                ],
-                timeout=600,
+            chunk_size = 10
+            if len(paths) <= chunk_size:
+                return self._xfade_chunk(paths, durs, clips, xfade_durs, video_only, base_idx=0)
+            work_dir = video_only.parent
+            chunk_paths: List[Path] = []
+            chunk_durs: List[float] = []
+            chunk_clips: List[SceneClip] = []
+            chunk_xfades: List[float] = []
+            for start in range(0, len(paths), chunk_size):
+                end = min(len(paths), start + chunk_size)
+                c_out = work_dir / f"xf_chunk_{start:03d}.mp4"
+                sub_xf = xfade_durs[start : end - 1]
+                ok = self._xfade_chunk(
+                    paths[start:end],
+                    durs[start:end],
+                    clips[start:end],
+                    sub_xf,
+                    c_out,
+                    base_idx=start,
+                )
+                if not ok:
+                    return False
+                chunk_paths.append(c_out)
+                chunk_durs.append(sum(durs[start:end]))
+                chunk_clips.append(clips[start])
+                if end < len(paths):
+                    chunk_xfades.append(xfade_durs[end - 1])
+            return self._xfade_chunk(
+                [str(cp) for cp in chunk_paths],
+                chunk_durs,
+                chunk_clips,
+                chunk_xfades,
+                video_only,
+                base_idx=0,
             )
-            return video_only.exists() and video_only.stat().st_size > 10_000
         except Exception as exc:
             logger.warning("xfade assembly failed (%s), falling back to lossless concat", exc)
             return False
@@ -520,7 +560,7 @@ class VideoRenderer:
         # Compute per-boundary xfade overlap (zero drift: clip i gets +tau tail, offset = sum(durs[:i+1]))
         xfade_durs: List[float] = []
         for i in range(len(clips) - 1):
-            if use_xfade and len(clips) <= 40 and durs[i] >= 0.55 and durs[i + 1] >= 0.55:
+            if use_xfade and len(clips) <= 80 and durs[i] >= 0.45 and durs[i + 1] >= 0.45:
                 xfade_durs.append(0.20 if clips[i + 1].story_start else 0.12)
             else:
                 xfade_durs.append(0.0)
@@ -674,28 +714,23 @@ class VideoRenderer:
                         vol = min(0.45, max(0.06, 10.0 ** (gdb / 20.0) * 0.45))
                         scheduled_sfx.append((sp, st, vol))
 
-            # Also honor per-scene clip.sfx_cue at exact cut timestamps
+            # Only honor explicit low-end impact/sting cues — NEVER inject whistling whoosh/paper on cuts
+            _SILENCED_CUES = {"", "none", "whoosh", "whoosh_fast", "paper", "click", "pop", "chime", "riser"}
             t_cut = 0.0
             for k, d in enumerate(durs[:-1]):
                 t_cut += d
                 nxt_clip = clips[k + 1]
                 cue_name = (nxt_clip.sfx_cue or "").strip().lower()
-                if cue_name and fx_lib.get(cue_name):
-                    # Avoid stacking two cues within 0.4s of each other
-                    if not any(abs(existing_t - t_cut) < 0.4 for _, existing_t, _ in scheduled_sfx):
-                        scheduled_sfx.append((fx_lib[cue_name], max(0.0, t_cut - 0.12), 0.22))
-                elif nxt_clip.story_start:
-                    if not any(abs(existing_t - t_cut) < 0.4 for _, existing_t, _ in scheduled_sfx):
-                        scheduled_sfx.append((fx_lib["whoosh"], max(0.0, t_cut - 0.14), 0.20))
-                        if nxt_clip.chip and fx_lib.get("paper"):
-                            scheduled_sfx.append((fx_lib["paper"], t_cut + 0.10, 0.16))
+                if cue_name not in _SILENCED_CUES and fx_lib.get(cue_name):
+                    if not any(abs(existing_t - t_cut) < 1.5 for _, existing_t, _ in scheduled_sfx):
+                        scheduled_sfx.append((fx_lib[cue_name], max(0.0, t_cut - 0.05), 0.18))
 
             # Opening subtle documentary sub-hit if no cue near 0.0s
             if not any(st < 0.5 for _, st, _ in scheduled_sfx) and fx_lib.get("hit"):
                 scheduled_sfx.append((fx_lib["hit"], 0.0, 0.24))
 
             # Cap to 24 SFX cues to keep FFmpeg filtergraph lean and fast
-            scheduled_sfx = scheduled_sfx[:24]
+            scheduled_sfx = scheduled_sfx[:42]
             if scheduled_sfx:
                 sfx_tags = []
                 for si, (sf_path, st_sec, vol) in enumerate(scheduled_sfx):
