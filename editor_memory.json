@@ -1,26 +1,6 @@
 {
  "runs": [
   {
-   "at": "2026-11-13T00:48",
-   "recipe": {
-    "palette": [
-     "#E50914",
-     "#0B0F1A",
-     "#FFD60A"
-    ],
-    "cut_fx": [
-     "punch"
-    ],
-    "motion": "kenburns_mix",
-    "grade": "warm_film",
-    "zoom": 1.14,
-    "vignette": true,
-    "ticker": true,
-    "flash_color": "white"
-   },
-   "score": 5.0
-  },
-  {
    "at": "2026-11-13T13:10",
    "recipe": {
     "palette": [
@@ -1213,6 +1193,27 @@
     "flash_color": "white"
    },
    "score": 6.0
+  },
+  {
+   "at": "2026-12-21T13:07+00:00",
+   "recipe": {
+    "palette": [
+     "#00B4D8",
+     "#020617",
+     "#FFE66D"
+    ],
+    "cut_fx": [
+     "cut",
+     "wipe"
+    ],
+    "motion": "kenburns_mix",
+    "grade": "broadcast_crisp",
+    "zoom": 1.1,
+    "vignette": false,
+    "ticker": false,
+    "flash_color": "white"
+   },
+   "score": 5.0
   }
  ],
  "option_scores": {
@@ -1225,16 +1226,16 @@
    "n": 4
   },
   "motion=\"kenburns_mix\"": {
-   "sum": 112.0,
-   "n": 21
+   "sum": 117.0,
+   "n": 22
   },
   "grade=\"neutral\"": {
    "sum": 51.0,
    "n": 9
   },
   "zoom=1.1": {
-   "sum": 141.0,
-   "n": 27
+   "sum": 146.0,
+   "n": 28
   },
   "vignette=true": {
    "sum": 199.0,
@@ -1245,8 +1246,8 @@
    "n": 70
   },
   "flash_color=\"white\"": {
-   "sum": 369.0,
-   "n": 74
+   "sum": 374.0,
+   "n": 75
   },
   "palette=[\"#E50914\", \"#0B0F1A\", \"#FFD60A\"]": {
    "sum": 309.0,
@@ -1269,8 +1270,8 @@
    "n": 30
   },
   "vignette=false": {
-   "sum": 188.0,
-   "n": 39
+   "sum": 193.0,
+   "n": 40
   },
   "flash_color=\"#FFD60A\"": {
    "sum": 18.0,
@@ -1345,22 +1346,23 @@
    "n": 8
   },
   "grade=\"broadcast_crisp\"": {
-   "sum": 195.0,
-   "n": 37
+   "sum": 200.0,
+   "n": 38
   },
   "palette=[\"#00B4D8\", \"#020617\", \"#FFE66D\"]": {
-   "sum": 39.0,
-   "n": 7
+   "sum": 44.0,
+   "n": 8
   },
   "ticker=false": {
-   "sum": 39.0,
-   "n": 7
+   "sum": 44.0,
+   "n": 8
+  },
+  "cut_fx=[\"cut\", \"wipe\"]": {
+   "sum": 5.0,
+   "n": 1
   }
  },
  "notes": [
-  "Ensure tile 0 hooks instantly with a dynamic headline and strong imagery instead of abstract calendar graphics.",
-  "Replace generic stock graphics and repeating text templates (like Panchang and Rashifal) with active news visuals.",
-  "Maintain high visual variety and remove redundant end-cards that do not seamlessly loop back to the start.",
   "Ensure tile 0 hooks instantly with a dynamic news image instead of a generic building exterior.",
   "Remove repetitive stock footage and building panning shots across the middle and end segments.",
   "Maintain a fast-paced visual variety and eliminate static like/subscribe ending loops.",
@@ -1369,6 +1371,9 @@
   "Check text placement on the final looping tiles so headlines don't overlap with critical subject areas.",
   "Tile 0 starts correctly with a strong hook headline and subject, avoiding generic intro cards.",
   "Remove redundant date title cards (like tile 1) and generic building architectural filler shots.",
-  "Fix the looping ending sequence (tiles 21-23) to avoid repeating the subscribe overlay excessively."
+  "Fix the looping ending sequence (tiles 21-23) to avoid repeating the subscribe overlay excessively.",
+  "Tile 0 misses the hook with a weak calendar slate; start directly with the biggest news headline and powerful visual.",
+  "Remove repetitive talking-head shots and generic maps/buildings that span multiple consecutive seconds.",
+  "Eliminate stagnant full-screen slides and ensure dynamic visual pacing with cuts every 2-3 seconds."
  ]
 }
