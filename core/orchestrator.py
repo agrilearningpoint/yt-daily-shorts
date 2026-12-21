@@ -297,6 +297,8 @@ class DailyOrchestrator:
                     script=script,
                     hook=script.get("hook", ""),
                     opening_brief=opening_brief,
+                    date_str=self.producer_agent._date_label(),
+                    research_items=research.get("items", []),
                     out_dir=f"output/{vid}/overlays",
                 ),
                 require_success=False,
@@ -343,6 +345,7 @@ class DailyOrchestrator:
                     opening_brief=opening_brief,
                     visual_assets=visual_assets,
                     master_timeline=master_timeline,
+                    audio_mix_plan=audio_mix_plan,
                 ),
             )
 

@@ -65,7 +65,7 @@ class AudioSoundDesignAgent(BaseAgent):
         cues: List[SoundCueContract] = []
 
         # 1. Opening News Intro Sting (0.0s - 1.8s)
-        intro_sound = self._find_sound_by_id("cue_news_intro_sting") or self._find_sound_by_id(
+        intro_sound = self._find_sound_by_id("cue_deep_sub_hit") or self._find_sound_by_id("cue_news_intro_sting") or self._find_sound_by_id(
             "cue_bulletin_impact"
         )
         if intro_sound and Path(intro_sound).exists():
@@ -168,12 +168,20 @@ class AudioSoundDesignAgent(BaseAgent):
         return None
 
     def _resolve_bed_track(self, is_news: bool) -> str:
-        """Resolve background music bed track."""
+        """Resolve documentary background music bed track based on video type."""
+        m_dir = Path("assets/music")
+        preferred = (
+            ["analytical_pulse_bed.wav", "documentary_investigative_bed.wav"]
+            if is_news
+            else ["documentary_investigative_bed.wav", "analytical_pulse_bed.wav"]
+        )
+        for fname in preferred:
+            cand = m_dir / fname
+            if cand.exists() and cand.stat().st_size > 1000:
+                return str(cand)
         bed_item = self._find_sound_by_id("bed_daily_news")
         if bed_item and Path(bed_item).exists():
             return bed_item
-        # Check assets/music
-        m_dir = Path("assets/music")
         wavs = list(m_dir.glob("*.wav")) + list(m_dir.glob("*.mp3"))
         if wavs:
             return str(wavs[0])

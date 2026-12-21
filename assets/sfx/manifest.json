@@ -68,6 +68,29 @@
         "gain_db": -5.0,
         "duration": 2.2
       }
+    ],
+    "documentary": [
+      {
+        "id": "cue_deep_sub_hit",
+        "file": "deep_sub_hit.wav",
+        "type": "impact",
+        "gain_db": -4.0,
+        "duration": 0.65
+      },
+      {
+        "id": "cue_paper_rustle",
+        "file": "paper_rustle.wav",
+        "type": "paper",
+        "gain_db": -8.0,
+        "duration": 0.28
+      },
+      {
+        "id": "cue_soft_riser",
+        "file": "soft_riser.wav",
+        "type": "riser",
+        "gain_db": -7.0,
+        "duration": 0.55
+      }
     ]
   }
 }

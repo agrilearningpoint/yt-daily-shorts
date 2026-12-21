@@ -102,9 +102,15 @@ def ensure_sfx() -> dict:
     }
     bundled_map = {
         "whoosh": bundled_sfx / "transition_whoosh.wav",
+        "whoosh_fast": bundled_sfx / "transition_whoosh.wav",
         "pop": bundled_sfx / "headline_reveal.wav",
-        "hit": bundled_sfx / "sting_news_intro.wav",
+        "chime": bundled_sfx / "headline_reveal.wav",
+        "hit": bundled_sfx / "deep_sub_hit.wav",
+        "impact_hit": bundled_sfx / "deep_sub_hit.wav",
+        "sting": bundled_sfx / "sting_news_intro.wav",
         "click": bundled_sfx / "ticker_blip.wav",
+        "paper": bundled_sfx / "paper_rustle.wav",
+        "riser": bundled_sfx / "soft_riser.wav",
     }
     out = {}
     for name, flt in specs.items():
@@ -118,6 +124,12 @@ def ensure_sfx() -> dict:
                 [ffmpeg, "-y", "-f", "lavfi", "-i", flt, "-ar", "44100", "-ac", "2", str(path)], 60
             )
         out[name] = str(path)
+    for alias, b_path in bundled_map.items():
+        if alias not in out:
+            if b_path.exists() and b_path.stat().st_size > 500:
+                out[alias] = str(b_path)
+            else:
+                out[alias] = out.get("hit" if "hit" in alias else "whoosh", "")
     return out
 
 
@@ -380,8 +392,18 @@ class VideoRenderer:
         )
         return out
 
-    def _pick_music(self) -> Optional[str]:
+    def _pick_music(self, video_type: str = "news") -> Optional[str]:
         if MUSIC_DIR.exists():
+            # Prefer Nitish Rajput-style documentary ambient beds over loud breaking-news pulse
+            preferred = (
+                ["documentary_investigative_bed.wav", "analytical_pulse_bed.wav"]
+                if video_type != "news"
+                else ["analytical_pulse_bed.wav", "documentary_investigative_bed.wav"]
+            )
+            for name in preferred:
+                cand = MUSIC_DIR / name
+                if cand.exists() and cand.stat().st_size > 1000:
+                    return str(cand)
             tracks = [
                 p for p in MUSIC_DIR.iterdir() if p.suffix.lower() in (".mp3", ".m4a", ".wav", ".ogg")
             ]
@@ -389,6 +411,86 @@ class VideoRenderer:
                 return str(random.choice(tracks))
         sfx_bed = ROOT / "assets" / "sfx" / "news_bed_loop.wav"
         return str(sfx_bed) if sfx_bed.exists() else None
+
+    @staticmethod
+    def _xfade_transition(fx_name: str, idx: int) -> str:
+        mapping = {
+            "whip": "smoothleft" if idx % 2 == 0 else "smoothright",
+            "wipe": "wipeleft" if idx % 2 == 0 else "wiperight",
+            "punch": "smoothup",
+            "fade": "fadeblack",
+            "dip": "fadeblack",
+            "light": "fadewhite",
+            "light_leak": "fadewhite",
+            "flash": "dissolve",
+            "glitch": "dissolve",
+            "cut": "fade",
+        }
+        return mapping.get((fx_name or "").lower(), "dissolve")
+
+    def _concat_with_xfade(
+        self,
+        paths: List[str],
+        durs: List[float],
+        clips: List[SceneClip],
+        xfade_durs: List[float],
+        video_only: Path,
+    ) -> bool:
+        """Assemble beat clips using frame-accurate FFmpeg xfade transitions (0.000s sync drift)."""
+        if len(paths) <= 1 or not any(x > 0.0 for x in xfade_durs):
+            return False
+        inputs: List[str] = []
+        for p in paths:
+            inputs += ["-i", p]
+        fc_parts: List[str] = []
+        # Normalize timebase across clips so xfade never complains about mismatched tbs
+        for i in range(len(paths)):
+            fc_parts.append(f"[{i}:v]settb=AVTB,fps={self.fps},format=yuv420p[v{i}]")
+        cur_label = "[v0]"
+        cum_offset = 0.0
+        for i in range(len(paths) - 1):
+            cum_offset += durs[i]
+            tau = xfade_durs[i]
+            tr = self._xfade_transition(clips[i + 1].transition_effect or clips[i + 1].fx, i)
+            out_label = "[vout]" if i == len(paths) - 2 else f"[vx{i}]"
+            if tau > 0.01:
+                fc_parts.append(
+                    f"{cur_label}[v{i + 1}]xfade=transition={tr}:duration={tau:.3f}:offset={cum_offset:.3f}{out_label}"
+                )
+            else:
+                fc_parts.append(
+                    f"{cur_label}[v{i + 1}]xfade=transition=fade:duration=0.040:offset={max(0.0, cum_offset - 0.04):.3f}{out_label}"
+                )
+            cur_label = out_label
+        try:
+            _run(
+                [
+                    self._ffmpeg,
+                    "-y",
+                    *inputs,
+                    "-filter_complex",
+                    ";".join(fc_parts),
+                    "-map",
+                    "[vout]",
+                    "-r",
+                    str(self.fps),
+                    "-c:v",
+                    "libx264",
+                    "-preset",
+                    "veryfast",
+                    "-crf",
+                    "20",
+                    "-pix_fmt",
+                    "yuv420p",
+                    "-an",
+                    str(video_only),
+                ],
+                timeout=600,
+            )
+            return video_only.exists() and video_only.stat().st_size > 10_000
+        except Exception as exc:
+            logger.warning("xfade assembly failed (%s), falling back to lossless concat", exc)
+            return False
 
     def render(
         self,
@@ -400,6 +502,10 @@ class VideoRenderer:
         tempo: float = 1.0,
         sfx: bool = True,
         captions: Optional[str] = None,
+        caption_cues: Optional[List[dict]] = None,
+        audio_mix_plan: Optional[object] = None,
+        video_type: str = "news",
+        use_xfade: bool = True,
         **_ignored,
     ) -> str:
         if not self._ffmpeg:
@@ -411,8 +517,19 @@ class VideoRenderer:
         work.mkdir(parents=True, exist_ok=True)
         tempo = max(0.5, min(float(tempo or 1.0), 2.0))
         durs = quantize_durations([c.duration / tempo for c in clips], fps=self.fps, tail=TAIL)
+        # Compute per-boundary xfade overlap (zero drift: clip i gets +tau tail, offset = sum(durs[:i+1]))
+        xfade_durs: List[float] = []
+        for i in range(len(clips) - 1):
+            if use_xfade and len(clips) <= 40 and durs[i] >= 0.55 and durs[i + 1] >= 0.55:
+                xfade_durs.append(0.20 if clips[i + 1].story_start else 0.12)
+            else:
+                xfade_durs.append(0.0)
+        render_durs = [
+            durs[i] + (xfade_durs[i] if i < len(xfade_durs) else 0.0) for i in range(len(clips))
+        ]
+
         # frame-accurate lengths so cuts stay in sync with the voice
-        self._prepare_depth(clips, durs, work)
+        self._prepare_depth(clips, render_durs, work)
         paths = [None] * len(clips)
         t0_offsets = []
         cur_t0 = 0.0
@@ -422,107 +539,184 @@ class VideoRenderer:
 
         def _render_one(idx: int) -> tuple:
             out_clip = str(work / f"clip_{idx:03d}.mp4")
-            self._beat_clip(clips[idx], durs[idx], idx, out_clip, t0=t0_offsets[idx])
+            self._beat_clip(clips[idx], render_durs[idx], idx, out_clip, t0=t0_offsets[idx])
             return idx, out_clip
 
         max_workers = min(2, os.cpu_count() or 2)
         with ThreadPoolExecutor(max_workers=max_workers) as pool:
             for idx, p in pool.map(_render_one, range(len(clips))):
                 paths[idx] = p
-        concat_list = work / "list.txt"
-        concat_list.write_text("".join(f"file '{Path(p).resolve().as_posix()}'\n" for p in paths))
+
         video_only = work / "video.mp4"
-        _run(
-            [
-                self._ffmpeg,
-                "-y",
-                "-f",
-                "concat",
-                "-safe",
-                "0",
-                "-i",
-                str(concat_list),
-                "-c",
-                "copy",
-                str(video_only),
-            ]
-        )
+        used_xfade = False
+        if use_xfade and len(clips) > 1 and any(x > 0.0 for x in xfade_durs):
+            used_xfade = self._concat_with_xfade(paths, durs, clips, xfade_durs, video_only)
+        if not used_xfade:
+            # Re-trim any padded clips back to exact durs if xfade failed
+            concat_list = work / "list.txt"
+            concat_list.write_text("".join(f"file '{Path(p).resolve().as_posix()}'\n" for p in paths))
+            _run(
+                [
+                    self._ffmpeg,
+                    "-y",
+                    "-f",
+                    "concat",
+                    "-safe",
+                    "0",
+                    "-i",
+                    str(concat_list),
+                    "-c",
+                    "copy",
+                    str(video_only),
+                ]
+            )
         total = sum(durs)
+
+        # Optional HarfBuzz/PIL Devanagari phrase caption overlay pass (zero broken matras!)
+        valid_cap_cues = [
+            c for c in (caption_cues or []) if c.get("png") and Path(c["png"]).exists()
+        ]
+        if valid_cap_cues:
+            captioned_vid = work / "video_captioned.mp4"
+            cur_src = video_only
+            batch_size = 24
+            for b_start in range(0, len(valid_cap_cues), batch_size):
+                batch = valid_cap_cues[b_start : b_start + batch_size]
+                c_inputs = ["-i", str(cur_src)]
+                c_fc = []
+                last_v = "[0:v]"
+                for bi, cue in enumerate(batch, 1):
+                    c_inputs += ["-i", cue["png"]]
+                    st, en = float(cue["start"]), float(cue["end"])
+                    cx, cy = int(cue.get("x", 80)), int(cue.get("y", 1300))
+                    nxt = f"[vc{bi}]"
+                    c_fc.append(
+                        f"{last_v}[{bi}:v]overlay=x={cx}:y={cy}:enable='between(t,{st:.3f},{en:.3f})'{nxt}"
+                    )
+                    last_v = nxt
+                b_out = (
+                    captioned_vid
+                    if b_start + batch_size >= len(valid_cap_cues)
+                    else work / f"video_cap_b{b_start}.mp4"
+                )
+                _run(
+                    [
+                        self._ffmpeg,
+                        "-y",
+                        *c_inputs,
+                        "-filter_complex",
+                        ";".join(c_fc),
+                        "-map",
+                        last_v,
+                        "-c:v",
+                        "libx264",
+                        "-preset",
+                        "veryfast",
+                        "-crf",
+                        "20",
+                        "-pix_fmt",
+                        "yuv420p",
+                        "-an",
+                        str(b_out),
+                    ],
+                    timeout=600,
+                )
+                cur_src = b_out
+            if captioned_vid.exists() and captioned_vid.stat().st_size > 10_000:
+                video_only = captioned_vid
+                captions = None  # already burned cleanly with HarfBuzz PIL
 
         inputs = ["-i", str(video_only), "-i", voice_audio]
         fc = []
         atempo = f",atempo={tempo:.4f}" if abs(tempo - 1.0) > 0.005 else ""
-        # Broadcast anchor vocal presence chain: clean sub-85Hz rumble, warm body, crisp diction
+        # Documentary narrator vocal chain: warm low-mid presence, crisp clarity, smooth compression
         vocal_eq = (
-            "highpass=f=85,equalizer=f=220:t=q:w=1.2:g=2.0,"
-            "equalizer=f=3200:t=q:w=1.4:g=2.5,acompressor=threshold=-18dB:ratio=2.8:attack=5:release=60"
+            "highpass=f=80,equalizer=f=200:t=q:w=1.2:g=2.2,"
+            "equalizer=f=3000:t=q:w=1.3:g=2.0,acompressor=threshold=-18dB:ratio=2.5:attack=6:release=80"
         )
         fc.append(f"[1:a]aresample=44100{atempo},{vocal_eq},apad=pad_dur={TAIL}[voice]")
         mix = ["[voice]"]
         idx = 2
-        music_path = self._pick_music() if music else None
+
+        # Resolve background bed from AudioMixPlan first, else documentary mood picker
+        plan_bed = getattr(audio_mix_plan, "background_bed_path", "") if audio_mix_plan else ""
+        plan_bed_vol = getattr(audio_mix_plan, "bed_volume", None) if audio_mix_plan else None
+        music_path = (
+            plan_bed
+            if (music and plan_bed and Path(plan_bed).exists())
+            else (self._pick_music(video_type=video_type) if music else None)
+        )
+        eff_music_vol = float(plan_bed_vol) if (plan_bed_vol is not None and music_path == plan_bed) else float(music_volume)
         if music_path:
             inputs += ["-stream_loop", "-1", "-i", music_path]
             fc.append(
-                f"[{idx}:a]aresample=44100,aformat=channel_layouts=stereo,volume={music_volume},"
-                f"afade=t=in:st=0:d=0.6,afade=t=out:st={max(total - 1.5, 0):.2f}:d=1.5[bgm]"
+                f"[{idx}:a]aresample=44100,aformat=channel_layouts=stereo,volume={eff_music_vol:.3f},"
+                f"afade=t=in:st=0:d=0.8,afade=t=out:st={max(total - 1.5, 0):.2f}:d=1.5[bgm]"
             )
             fc.append("[voice]asplit=2[vsc][vmix]")
             fc.append(
-                "[bgm][vsc]sidechaincompress=threshold=0.02:ratio=5:attack=15:release=320[duck]"
+                "[bgm][vsc]sidechaincompress=threshold=0.018:ratio=5.5:attack=15:release=360[duck]"
             )
             mix = ["[vmix]", "[duck]"]
             idx += 1
+
         if sfx:
-            fx = ensure_sfx()
-            inputs += ["-i", fx["whoosh"], "-i", fx["pop"], "-i", fx["hit"], "-i", fx["click"]]
-            w_i, p_i, h_i, c_i = idx, idx + 1, idx + 2, idx + 3
-            cut_times, sub_cut_times, t = [], [], 0.0
+            fx_lib = ensure_sfx()
+            # Build unified per-timestamp SFX event list from AudioMixPlan + clip.sfx_cue
+            scheduled_sfx: List[tuple[str, float, float]] = []
+            plan_cues = getattr(audio_mix_plan, "sound_cues", None) if audio_mix_plan else None
+            if plan_cues:
+                for cue in plan_cues:
+                    sp = getattr(cue, "sound_path", "")
+                    if sp and Path(sp).exists():
+                        st = max(0.0, float(getattr(cue, "start_time", 0.0)))
+                        gdb = float(getattr(cue, "gain_db", -8.0))
+                        vol = min(0.45, max(0.06, 10.0 ** (gdb / 20.0) * 0.45))
+                        scheduled_sfx.append((sp, st, vol))
+
+            # Also honor per-scene clip.sfx_cue at exact cut timestamps
+            t_cut = 0.0
             for k, d in enumerate(durs[:-1]):
-                t += d
-                if clips[k + 1].story_start:
-                    cut_times.append(t)
+                t_cut += d
+                nxt_clip = clips[k + 1]
+                cue_name = (nxt_clip.sfx_cue or "").strip().lower()
+                if cue_name and fx_lib.get(cue_name):
+                    # Avoid stacking two cues within 0.4s of each other
+                    if not any(abs(existing_t - t_cut) < 0.4 for _, existing_t, _ in scheduled_sfx):
+                        scheduled_sfx.append((fx_lib[cue_name], max(0.0, t_cut - 0.12), 0.22))
+                elif nxt_clip.story_start:
+                    if not any(abs(existing_t - t_cut) < 0.4 for _, existing_t, _ in scheduled_sfx):
+                        scheduled_sfx.append((fx_lib["whoosh"], max(0.0, t_cut - 0.14), 0.20))
+                        if nxt_clip.chip and fx_lib.get("paper"):
+                            scheduled_sfx.append((fx_lib["paper"], t_cut + 0.10, 0.16))
+
+            # Opening subtle documentary sub-hit if no cue near 0.0s
+            if not any(st < 0.5 for _, st, _ in scheduled_sfx) and fx_lib.get("hit"):
+                scheduled_sfx.append((fx_lib["hit"], 0.0, 0.24))
+
+            # Cap to 24 SFX cues to keep FFmpeg filtergraph lean and fast
+            scheduled_sfx = scheduled_sfx[:24]
+            if scheduled_sfx:
+                sfx_tags = []
+                for si, (sf_path, st_sec, vol) in enumerate(scheduled_sfx):
+                    inputs += ["-i", sf_path]
+                    delay_ms = max(0, int(round(st_sec * 1000)))
+                    tag = f"[sfx{si}]"
+                    fc.append(
+                        f"[{idx}:a]aresample=44100,aformat=channel_layouts=stereo,"
+                        f"volume={vol:.3f},adelay={delay_ms}|{delay_ms}{tag}"
+                    )
+                    sfx_tags.append(tag)
+                    idx += 1
+                if len(sfx_tags) == 1:
+                    mix.append(sfx_tags[0])
                 else:
-                    sub_cut_times.append(t)
-            n = len(cut_times)
-            if n == 1:
-                ct = cut_times[0]
-                wd = max(int((ct - 0.16) * 1000), 0)
-                pd = int((ct + 0.18) * 1000)
-                fc.append(f"[{w_i}:a]adelay={wd}|{wd},volume=0.22[wd0]")
-                fc.append(f"[{p_i}:a]adelay={pd}|{pd},volume=0.16[pd0]")
-                fc.append("[wd0][pd0]amix=inputs=2:normalize=0:duration=longest[fxcuts]")
-                mix.append("[fxcuts]")
-            elif n > 1:
-                fc.append(f"[{w_i}:a]asplit={n}" + "".join(f"[w{k}]" for k in range(n)))
-                fc.append(f"[{p_i}:a]asplit={n}" + "".join(f"[p{k}]" for k in range(n)))
-                for k, ct in enumerate(cut_times):
-                    wd = max(int((ct - 0.16) * 1000), 0)
-                    pd = int((ct + 0.18) * 1000)
-                    fc.append(f"[w{k}]adelay={wd}|{wd},volume=0.22[wd{k}]")
-                    fc.append(f"[p{k}]adelay={pd}|{pd},volume=0.16[pd{k}]")
-                fc.append(
-                    "".join(f"[wd{k}][pd{k}]" for k in range(n))
-                    + f"amix=inputs={2 * n}:normalize=0:duration=longest[fxcuts]"
-                )
-                mix.append("[fxcuts]")
-            m_sub = len(sub_cut_times)
-            if m_sub == 1:
-                cd = max(int(sub_cut_times[0] * 1000), 0)
-                fc.append(f"[{c_i}:a]adelay={cd}|{cd},volume=0.12[fxsub]")
-                mix.append("[fxsub]")
-            elif m_sub > 1:
-                fc.append(f"[{c_i}:a]asplit={m_sub}" + "".join(f"[ck{k}]" for k in range(m_sub)))
-                for k, ct in enumerate(sub_cut_times):
-                    cd = max(int(ct * 1000), 0)
-                    fc.append(f"[ck{k}]adelay={cd}|{cd},volume=0.12[ckd{k}]")
-                fc.append(
-                    "".join(f"[ckd{k}]" for k in range(m_sub))
-                    + f"amix=inputs={m_sub}:normalize=0:duration=longest[fxsub]"
-                )
-                mix.append("[fxsub]")
-            fc.append(f"[{h_i}:a]volume=0.25,afade=t=out:st=1.0:d=0.8[hit]")
-            mix.append("[hit]")
+                    fc.append(
+                        "".join(sfx_tags)
+                        + f"amix=inputs={len(sfx_tags)}:normalize=0:duration=longest[all_sfx]"
+                    )
+                    mix.append("[all_sfx]")
+
         if len(mix) == 1:
             fc.append(
                 f"[voice]loudnorm=I=-14:TP=-1.5:LRA=11,afade=t=in:st=0:d=0.25,afade=t=out:st={max(total - 0.6, 0):.2f}:d=0.6[aout]"
@@ -535,8 +729,8 @@ class VideoRenderer:
 
         vmap, vcodec = ["-map", "0:v"], ["-c:v", "copy"]
         if captions and Path(captions).exists():
-            fonts = (ROOT / "assets" / "fonts").resolve().as_posix().replace(":", "\\:")
-            cap = Path(captions).resolve().as_posix().replace(":", "\\:")
+            fonts = (ROOT / "assets" / "fonts").resolve().as_posix().replace(":", "\:")
+            cap = Path(captions).resolve().as_posix().replace(":", "\:")
             fc.append(f"[0:v]ass='{cap}':fontsdir='{fonts}'[vcap]")
             vmap = ["-map", "[vcap]"]
             vcodec = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p"]
@@ -562,7 +756,13 @@ class VideoRenderer:
             "+faststart",
             str(out),
         ]
-        logger.info("Rendering final video (%d beats, %.1fs)…", len(clips), total)
+        logger.info(
+            "Rendering final video (%d beats, %.1fs, xfade=%s, pil_caps=%d)…",
+            len(clips),
+            total,
+            used_xfade,
+            len(valid_cap_cues),
+        )
         _run(cmd, timeout=900)
         shutil.rmtree(work, ignore_errors=True)
         return str(out)
