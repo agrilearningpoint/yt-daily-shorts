@@ -27,9 +27,9 @@ CATEGORY_TONE_MAP = {
         "transition_preset_id": "transition_impact_flash",
     },
     "national": {
-        "fx": "flash",
+        "fx": "cut",
         "motion": "push_in",
-        "sfx": "whoosh_fast",
+        "sfx": "none",
         "speed": "fast",
         "motion_preset_id": "photo_slow_push_in",
         "transition_preset_id": "transition_light_sweep",
@@ -54,7 +54,7 @@ CATEGORY_TONE_MAP = {
     "finance": {
         "fx": "whip",
         "motion": "pan",
-        "sfx": "whoosh_fast",
+        "sfx": "none",
         "speed": "medium",
         "motion_preset_id": "data_statistics_bar",
         "transition_preset_id": "transition_fast_whip",
@@ -62,7 +62,7 @@ CATEGORY_TONE_MAP = {
     "market": {
         "fx": "whip",
         "motion": "pan",
-        "sfx": "whoosh_fast",
+        "sfx": "none",
         "speed": "medium",
         "motion_preset_id": "data_number_count_up",
         "transition_preset_id": "transition_diagonal_wipe",
@@ -70,7 +70,7 @@ CATEGORY_TONE_MAP = {
     "economy": {
         "fx": "whip",
         "motion": "pan",
-        "sfx": "whoosh_fast",
+        "sfx": "none",
         "speed": "medium",
         "motion_preset_id": "data_statistics_bar",
         "transition_preset_id": "transition_fast_whip",
@@ -79,13 +79,13 @@ CATEGORY_TONE_MAP = {
     "science": {
         "fx": "light_leak",
         "motion": "push_in",
-        "sfx": "whoosh_fast",
+        "sfx": "none",
         "speed": "medium",
         "motion_preset_id": "photo_depth_zoom",
         "transition_preset_id": "transition_light_sweep",
     },
     "technology": {
-        "fx": "glitch",
+        "fx": "wipe",
         "motion": "push_in",
         "sfx": "impact_hit",
         "speed": "fast",
@@ -95,7 +95,7 @@ CATEGORY_TONE_MAP = {
     "space": {
         "fx": "light_leak",
         "motion": "pull_out",
-        "sfx": "whoosh_fast",
+        "sfx": "none",
         "speed": "slow",
         "motion_preset_id": "photo_smooth_pull_out",
         "transition_preset_id": "transition_luma_dissolve",
@@ -104,7 +104,7 @@ CATEGORY_TONE_MAP = {
     "heritage": {
         "fx": "fade",
         "motion": "pull_out",
-        "sfx": "whoosh_fast",
+        "sfx": "none",
         "speed": "slow",
         "motion_preset_id": "photo_smooth_pull_out",
         "transition_preset_id": "transition_luma_dissolve",
@@ -112,7 +112,7 @@ CATEGORY_TONE_MAP = {
     "history": {
         "fx": "fade",
         "motion": "pull_out",
-        "sfx": "whoosh_fast",
+        "sfx": "none",
         "speed": "slow",
         "motion_preset_id": "photo_vertical_parallax",
         "transition_preset_id": "transition_luma_dissolve",
@@ -120,13 +120,13 @@ CATEGORY_TONE_MAP = {
     "personality": {
         "fx": "punch",
         "motion": "push_in",
-        "sfx": "whoosh_fast",
+        "sfx": "none",
         "speed": "medium",
         "motion_preset_id": "photo_focus_crop",
         "transition_preset_id": "transition_fast_whip",
     },
     "facts": {
-        "fx": "glitch",
+        "fx": "wipe",
         "motion": "push_in",
         "sfx": "impact_hit",
         "speed": "fast",
@@ -181,14 +181,21 @@ class VFXAgent(BaseAgent):
             elif any(w in text for w in ["मंदिर", "इतिहास", "विरासत", "प्राचीन"]):
                 matched = CATEGORY_TONE_MAP["heritage"]
             else:
+                fx_rot = ("cut", "wipe", "fade", "punch")
+                mot_rot = ("push_in", "pan", "pull_out", "pan")
+                pre_rot = (
+                    "photo_slow_push_in",
+                    "photo_diagonal_pan",
+                    "photo_smooth_pull_out",
+                    "photo_horizontal_parallax",
+                )
+                k = scene_idx % 4
                 matched = {
-                    "fx": "flash" if scene_idx % 2 == 0 else "whip",
-                    "motion": "push_in" if scene_idx % 2 == 0 else "pan",
-                    "sfx": "whoosh_fast",
+                    "fx": fx_rot[k],
+                    "motion": mot_rot[k],
+                    "sfx": "none",
                     "speed": "medium",
-                    "motion_preset_id": "photo_slow_push_in"
-                    if scene_idx % 2 == 0
-                    else "photo_diagonal_pan",
+                    "motion_preset_id": pre_rot[k],
                 }
 
         return matched

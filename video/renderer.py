@@ -92,13 +92,10 @@ def ensure_sfx() -> dict:
     ffmpeg = shutil.which("ffmpeg") or "ffmpeg"
     bundled_sfx = ROOT / "assets" / "sfx"
     specs = {
-        "whoosh": (
-            "anoisesrc=d=0.42:c=pink:a=0.9,highpass=f=500,lowpass=f=7000,"
-            "afade=t=in:d=0.16:curve=exp,afade=t=out:st=0.16:d=0.26:curve=log,volume=0.55"
-        ),
-        "pop": "sine=f=880:d=0.09,afade=t=out:st=0:d=0.09:curve=exp,volume=0.35",
-        "hit": ("sine=f=70:d=0.35,afade=t=out:st=0:d=0.35:curve=exp,volume=0.9"),
-        "click": "sine=f=1350:d=0.035,afade=t=out:st=0:d=0.035:curve=exp,volume=0.28",
+        "whoosh": "anullsrc=r=44100:cl=stereo:d=0.10",
+        "pop": "anullsrc=r=44100:cl=stereo:d=0.10",
+        "hit": "sine=f=68:d=0.42,afade=t=in:d=0.01,afade=t=out:st=0.05:d=0.37:curve=exp,volume=0.45",
+        "click": "anullsrc=r=44100:cl=stereo:d=0.08",
     }
     bundled_map = {
         "whoosh": bundled_sfx / "transition_whoosh.wav",
@@ -224,23 +221,17 @@ class VideoRenderer:
         col = self.recipe.get("flash_color", "white")
         col = col.replace("#", "0x")
         return {
-            "flash": (
-                f",fade=t=in:st=0:d=0.11:color={col},"
-                f"eq=brightness='0.18*max(0,1-t/0.18)':saturation=1.18:enable='lt(t,0.18)'"
-            ),
+            "flash": ",eq=brightness='0.06*max(0,1-t/0.16)':contrast=1.04:enable='lt(t,0.16)'",
             "dip": ",fade=t=in:st=0:d=0.18:color=black",
-            "glitch": ",rgbashift=rh=-26:bh=26:gv=8:enable='lt(t,0.18)',fade=t=in:st=0:d=0.06:color=white",
-            "whip": ",gblur=sigma=42:steps=2:enable='lt(t,0.14)',eq=brightness=0.12:enable='lt(t,0.12)'",
-            "wipe": ",gblur=sigma=24:steps=1:enable='lt(t,0.11)',eq=contrast=1.15:saturation=1.24:enable='lt(t,0.14)'",
-            "light": ",eq=brightness='0.28*exp(-pow(t-0.12,2)/0.008)':saturation=1.32:enable='lt(t,0.28)'",
-            "light_leak": ",eq=brightness='0.28*exp(-pow(t-0.12,2)/0.008)':saturation=1.32:enable='lt(t,0.28)'",
-            "punch": (
-                f",fade=t=in:st=0:d=0.08:color={col},"
-                f"eq=brightness='0.22*max(0,1-t/0.16)':saturation=1.26:enable='lt(t,0.16)'"
-            ),
-            "fade": ",fade=t=in:st=0:d=0.14:color=black",
+            "glitch": ",eq=contrast=1.06:saturation=1.08:enable='lt(t,0.14)'",
+            "whip": ",gblur=sigma=12:steps=1:enable='lt(t,0.10)'",
+            "wipe": ",eq=contrast=1.05:saturation=1.06:enable='lt(t,0.12)'",
+            "light": ",eq=brightness='0.08*exp(-pow(t-0.12,2)/0.012)':enable='lt(t,0.22)'",
+            "light_leak": ",eq=brightness='0.08*exp(-pow(t-0.12,2)/0.012)':enable='lt(t,0.22)'",
+            "punch": ",eq=brightness='0.06*max(0,1-t/0.12)':contrast=1.06:enable='lt(t,0.12)'",
+            "fade": ",fade=t=in:st=0:d=0.16:color=black",
             "cut": "",
-        }.get(fx, f",fade=t=in:st=0:d=0.10:color={col}")
+        }.get(fx, "")
 
     def _beat_clip(
         self, clip: SceneClip, length: float, idx: int, out: str, t0: float = 0.0
@@ -723,21 +714,16 @@ class VideoRenderer:
                         vol = min(0.45, max(0.06, 10.0 ** (gdb / 20.0) * 0.45))
                         scheduled_sfx.append((sp, st, vol))
 
-            # Also honor per-scene clip.sfx_cue at exact cut timestamps
+            # Only honor explicit low-end impact/sting cues — NEVER inject whistling whoosh/paper on cuts
+            _SILENCED_CUES = {"", "none", "whoosh", "whoosh_fast", "paper", "click", "pop", "chime", "riser"}
             t_cut = 0.0
             for k, d in enumerate(durs[:-1]):
                 t_cut += d
                 nxt_clip = clips[k + 1]
                 cue_name = (nxt_clip.sfx_cue or "").strip().lower()
-                if cue_name and fx_lib.get(cue_name):
-                    # Avoid stacking two cues within 0.4s of each other
-                    if not any(abs(existing_t - t_cut) < 0.4 for _, existing_t, _ in scheduled_sfx):
-                        scheduled_sfx.append((fx_lib[cue_name], max(0.0, t_cut - 0.12), 0.22))
-                elif nxt_clip.story_start:
-                    if not any(abs(existing_t - t_cut) < 0.4 for _, existing_t, _ in scheduled_sfx):
-                        scheduled_sfx.append((fx_lib["whoosh"], max(0.0, t_cut - 0.14), 0.20))
-                        if nxt_clip.chip and fx_lib.get("paper"):
-                            scheduled_sfx.append((fx_lib["paper"], t_cut + 0.10, 0.16))
+                if cue_name not in _SILENCED_CUES and fx_lib.get(cue_name):
+                    if not any(abs(existing_t - t_cut) < 1.5 for _, existing_t, _ in scheduled_sfx):
+                        scheduled_sfx.append((fx_lib[cue_name], max(0.0, t_cut - 0.05), 0.18))
 
             # Opening subtle documentary sub-hit if no cue near 0.0s
             if not any(st < 0.5 for _, st, _ in scheduled_sfx) and fx_lib.get("hit"):

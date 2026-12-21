@@ -100,7 +100,7 @@ class DailyOrchestrator:
             target_width=config.video.width,
             target_height=config.video.height,
             target_fps=config.video.fps,
-            max_duration=getattr(config.video, "news_max_duration", 59.0),
+            max_duration=getattr(config.video, "news_max_duration", 175.0),
         )
         self.seo_agent = SEOManagerAgent(config, self.state, llm=self.llm)
         self.thumbnail_agent = ThumbnailDesignerAgent(config, self.state)
