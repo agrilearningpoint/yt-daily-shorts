@@ -1,47 +1,6 @@
 {
  "runs": [
   {
-   "at": "2026-11-15T02:55",
-   "recipe": {
-    "palette": [
-     "#E50914",
-     "#0B0F1A",
-     "#FFD60A"
-    ],
-    "cut_fx": [
-     "flash"
-    ],
-    "motion": "parallax_pan",
-    "grade": "punchy",
-    "zoom": 1.1,
-    "vignette": true,
-    "ticker": true,
-    "flash_color": "white"
-   },
-   "score": 5.0
-  },
-  {
-   "at": "2026-11-15T05:33",
-   "recipe": {
-    "palette": [
-     "#E50914",
-     "#0B0F1A",
-     "#FFD60A"
-    ],
-    "cut_fx": [
-     "punch",
-     "whip"
-    ],
-    "motion": "kenburns_mix",
-    "grade": "news_crisp",
-    "zoom": 1.18,
-    "vignette": false,
-    "ticker": true,
-    "flash_color": "white"
-   },
-   "score": 5.0
-  },
-  {
    "at": "2026-11-15T13:20+00:00",
    "recipe": {
     "palette": [
@@ -1215,6 +1174,48 @@
     "flash_color": "white"
    },
    "score": 4.0
+  },
+  {
+   "at": "2026-12-23T03:49+00:00",
+   "recipe": {
+    "palette": [
+     "#FF9933",
+     "#0F172A",
+     "#FFD60A"
+    ],
+    "cut_fx": [
+     "fade",
+     "cut"
+    ],
+    "motion": "slow_push",
+    "grade": "broadcast_crisp",
+    "zoom": 1.14,
+    "vignette": false,
+    "ticker": false,
+    "flash_color": "white"
+   },
+   "score": 6.0
+  },
+  {
+   "at": "2026-12-23T04:14+00:00",
+   "recipe": {
+    "palette": [
+     "#FF9933",
+     "#0F172A",
+     "#FFD60A"
+    ],
+    "cut_fx": [
+     "punch",
+     "wipe"
+    ],
+    "motion": "kenburns_mix",
+    "grade": "broadcast_crisp",
+    "zoom": 1.1,
+    "vignette": true,
+    "ticker": false,
+    "flash_color": "white"
+   },
+   "score": 6.0
   }
  ],
  "option_scores": {
@@ -1227,28 +1228,28 @@
    "n": 4
   },
   "motion=\"kenburns_mix\"": {
-   "sum": 117.0,
-   "n": 22
+   "sum": 123.0,
+   "n": 23
   },
   "grade=\"neutral\"": {
    "sum": 51.0,
    "n": 9
   },
   "zoom=1.1": {
-   "sum": 146.0,
-   "n": 28
+   "sum": 152.0,
+   "n": 29
   },
   "vignette=true": {
-   "sum": 203.0,
-   "n": 39
+   "sum": 209.0,
+   "n": 40
   },
   "ticker=true": {
    "sum": 348.0,
    "n": 70
   },
   "flash_color=\"white\"": {
-   "sum": 378.0,
-   "n": 76
+   "sum": 390.0,
+   "n": 78
   },
   "palette=[\"#E50914\", \"#0B0F1A\", \"#FFD60A\"]": {
    "sum": 309.0,
@@ -1267,12 +1268,12 @@
    "n": 5
   },
   "zoom=1.14": {
-   "sum": 146.0,
-   "n": 30
+   "sum": 152.0,
+   "n": 31
   },
   "vignette=false": {
-   "sum": 193.0,
-   "n": 40
+   "sum": 199.0,
+   "n": 41
   },
   "flash_color=\"#FFD60A\"": {
    "sum": 18.0,
@@ -1311,8 +1312,8 @@
    "n": 1
   },
   "motion=\"slow_push\"": {
-   "sum": 128.0,
-   "n": 25
+   "sum": 134.0,
+   "n": 26
   },
   "palette=[\"#FF7A00\", \"#101828\", \"#FFFFFF\"]": {
    "sum": 5.0,
@@ -1347,38 +1348,46 @@
    "n": 8
   },
   "grade=\"broadcast_crisp\"": {
-   "sum": 204.0,
-   "n": 39
+   "sum": 216.0,
+   "n": 41
   },
   "palette=[\"#00B4D8\", \"#020617\", \"#FFE66D\"]": {
    "sum": 48.0,
    "n": 9
   },
   "ticker=false": {
-   "sum": 48.0,
-   "n": 9
+   "sum": 60.0,
+   "n": 11
   },
   "cut_fx=[\"cut\", \"wipe\"]": {
    "sum": 5.0,
    "n": 1
   },
   "cut_fx=[\"punch\", \"wipe\"]": {
-   "sum": 4.0,
+   "sum": 10.0,
+   "n": 2
+  },
+  "palette=[\"#FF9933\", \"#0F172A\", \"#FFD60A\"]": {
+   "sum": 12.0,
+   "n": 2
+  },
+  "cut_fx=[\"fade\", \"cut\"]": {
+   "sum": 6.0,
    "n": 1
   }
  },
  "notes": [
-  "Avoid repetitive static close-ups of the same person across consecutive frames like tiles 3 and 4.",
-  "Ensure B-roll graphics (like gold or maps) are crisp and directly relevant to the voiceover.",
-  "Check text placement on the final looping tiles so headlines don't overlap with critical subject areas.",
-  "Tile 0 starts correctly with a strong hook headline and subject, avoiding generic intro cards.",
-  "Remove redundant date title cards (like tile 1) and generic building architectural filler shots.",
-  "Fix the looping ending sequence (tiles 21-23) to avoid repeating the subscribe overlay excessively.",
   "Tile 0 misses the hook with a weak calendar slate; start directly with the biggest news headline and powerful visual.",
   "Remove repetitive talking-head shots and generic maps/buildings that span multiple consecutive seconds.",
   "Eliminate stagnant full-screen slides and ensure dynamic visual pacing with cuts every 2-3 seconds.",
   "The first frame (tile 0) is a static logo/emblem; replace it immediately with a high-impact news headline and a relevant action shot to hook the viewer.",
   "The video suffers from extreme repetition of the same faces and stock footage across multiple tiles; ensure every 3-second interval introduces a unique, context-specific visual.",
-  "The current edit is a slideshow of static images; incorporate dynamic motion graphics, zooms, and transitions to maintain visual engagement throughout the Short."
+  "The current edit is a slideshow of static images; incorporate dynamic motion graphics, zooms, and transitions to maintain visual engagement throughout the Short.",
+  "Ensure higher visual variety across consecutive frames by avoiding repetitive stock building and graphic templates.",
+  "Remove low-resolution or generic screenshot fillers and replace them with dynamic on-ground news footage.",
+  "Tighten the pacing in the middle section and maintain a strict non-repetitive flow for better audience retention.",
+  "Ensure high visual variety and avoid using repeated or generic stock graphics consecutively.",
+  "Fix lower-third text placement so it never overlaps with main subject faces.",
+  "Strengthen the hook on tile 0 with a bolder headline and punchier introductory visual."
  ]
 }
